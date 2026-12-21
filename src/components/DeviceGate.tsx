@@ -40,6 +40,18 @@ export function DeviceGate({ children }: { children: ReactNode }) {
     // toque, entao a trava real nao depende desta checagem.
     if (jaLiberado()) {
       setEstado("liberado");
+      // Mas a marca local sozinha nao vale para LER o historico: o servidor so
+      // entrega dado pessoal para aparelho da lista. Confirma em segundo plano
+      // e, se o codigo nao estiver la (marca posta a mao, dados restaurados de
+      // outro celular), pede a senha em vez de abrir a ficha.
+      void (async () => {
+        try {
+          const r = await fetchDeviceState();
+          if (!r.conhecido) setEstado("precisa_senha");
+        } catch {
+          // Servidor fora do ar: mantem liberado; a leitura falha e a tela avisa.
+        }
+      })();
       return;
     }
     setEstado("checando");

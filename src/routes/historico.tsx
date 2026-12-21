@@ -15,6 +15,7 @@ import {
   buildMonth, dayKey, earningsCents, fmtDate, fmtTime, formatBRL, formatDuration, sessionSeconds, tzParts, type Session,
 } from "@/lib/hours";
 import { geoAviso } from "@/lib/geo";
+import { STATUS_AUTO } from "@/lib/fechamento";
 
 export const Route = createFileRoute("/historico")({
   head: () => ({
@@ -338,6 +339,9 @@ function FullPeriod({
                 <td className="px-2 py-3">{fmtTime(s.started_at)}</td>
                 <td className="px-2 py-3">
                   {s.ended_at ? fmtTime(s.ended_at) : <span className="font-bold text-destructive">em aberto</span>}
+                  {s.end_geo_status === STATUS_AUTO && (
+                    <div className="text-xs text-muted-foreground">fechada automaticamente</div>
+                  )}
                 </td>
                 <td className="px-3 py-3 text-right font-bold">{s.ended_at ? formatDuration(sessionSeconds(s) ?? 0) : "—"}</td>
               </tr>

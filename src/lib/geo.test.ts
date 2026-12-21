@@ -5,6 +5,7 @@ import {
   distanceMeters,
   geoAviso,
   formatDistancia,
+  sugestaoDeToque,
   type GeoFix,
   type GeoStatus,
   type LocalPrevisto,
@@ -142,5 +143,36 @@ describe("geoAviso", () => {
     expect(geoAviso("expirado")).toBe("Sem sinal de GPS na hora");
     expect(geoAviso(null)).toBe("Local não registrado");
     expect(geoAviso(undefined)).toBe("Local não registrado");
+  });
+});
+
+describe("sugestaoDeToque", () => {
+  it("sugere entrar quando esta dentro do raio sem sessao aberta", () => {
+    expect(sugestaoDeToque(fix(CASA.latitude + 0.0005, CASA.longitude), local(), false)).toBe("entrar");
+  });
+
+  it("sugere sair quando esta fora do raio com sessao aberta", () => {
+    expect(sugestaoDeToque(fix(CASA.latitude + 0.01, CASA.longitude), local(), true)).toBe("sair");
+  });
+
+  it("nao sugere nada quando ja esta dentro com sessao aberta", () => {
+    expect(sugestaoDeToque(fix(CASA.latitude + 0.0005, CASA.longitude), local(), true)).toBeNull();
+  });
+
+  it("nao sugere nada quando esta fora sem sessao aberta", () => {
+    expect(sugestaoDeToque(fix(CASA.latitude + 0.01, CASA.longitude), local(), false)).toBeNull();
+  });
+
+  it("nunca sugere sem GPS ou sem coordenada cadastrada", () => {
+    expect(sugestaoDeToque(fix(null, null, "negado"), local(), false)).toBeNull();
+    expect(sugestaoDeToque(fix(CASA.latitude, CASA.longitude), local({ latitude: null }), false)).toBeNull();
+    expect(sugestaoDeToque(fix(CASA.latitude, CASA.longitude), null, false)).toBeNull();
+  });
+
+  it("respeita o raio cadastrado (150 m)", () => {
+    const perto = fix(CASA.latitude + 0.0009, CASA.longitude); // ~100 m
+    expect(sugestaoDeToque(perto, local({ raioMetros: 150 }), false)).toBe("entrar");
+    const longe = fix(CASA.latitude + 0.0027, CASA.longitude); // ~300 m
+    expect(sugestaoDeToque(longe, local({ raioMetros: 150 }), false)).toBeNull();
   });
 });

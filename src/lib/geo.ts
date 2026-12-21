@@ -1,6 +1,7 @@
 // Leitura do GPS. Nunca trava o ponto: se o sinal nao vier rapido, o registro
 // segue sem coordenada e o motivo fica gravado em start_geo_status/end_geo_status.
 // O aplicativo so guarda o que o aparelho informou; nao inventa posicao.
+import { AVISO_AUTO, STATUS_AUTO } from "./fechamento";
 
 export type GeoStatus = "ok" | "negado" | "indisponivel" | "expirado" | "sem_suporte";
 
@@ -62,6 +63,8 @@ export function geoLabel(status?: string | null): string {
       return "Sem sinal de GPS na hora";
     case "sem_suporte":
       return "Aparelho sem GPS";
+    case STATUS_AUTO:
+      return AVISO_AUTO;
     default:
       return "Local não registrado";
   }
@@ -128,6 +131,27 @@ export function avaliarLocal(fix: GeoFix | null, local: LocalPrevisto | null): A
   }
   const distancia = distanceMeters(fix.latitude, fix.longitude, local.latitude, local.longitude);
   return { fora: distancia > local.raioMetros, distancia };
+}
+
+/**
+ * O local sugere um toque agora? "entrar" quando ele esta dentro do raio sem
+ * sessao aberta; "sair" quando esta fora com sessao aberta; null quando nao ha
+ * o que sugerir (ou quando falta GPS, que nunca vira sugestao).
+ *
+ * Isto NAO bate ponto: um navegador nao consegue acompanhar o GPS com o
+ * aplicativo fechado, e um registro que o titular nao fez seria mentira na
+ * ficha. A sugestao aparece na tela e ele confirma com a senha, como sempre.
+ */
+export function sugestaoDeToque(
+  fix: GeoFix | null,
+  local: LocalPrevisto | null,
+  sessaoAberta: boolean,
+): "entrar" | "sair" | null {
+  const { fora, distancia } = avaliarLocal(fix, local);
+  if (distancia === null) return null;
+  if (!sessaoAberta && !fora) return "entrar";
+  if (sessaoAberta && fora) return "sair";
+  return null;
 }
 
 /** "2,3 km" ou "340 m" — distancia para caber na tela sem numero comprido. */

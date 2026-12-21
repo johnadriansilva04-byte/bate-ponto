@@ -24,10 +24,14 @@ import {
 
 export type StartOutcome = { ok: boolean; session: Session | null };
 
-export const fetchOpenSession = (): Promise<Session | null> => getOpenSession();
+// O servidor so entrega dado pessoal para aparelho liberado. O codigo do
+// aparelho vai em toda chamada — leitura inclusive. Sem ele, a funcao responde
+// "aparelho não liberado" em vez de devolver o historico.
+export const fetchOpenSession = (): Promise<Session | null> =>
+  getOpenSession({ data: { device: deviceId() } });
 
 export const fetchSessionsBetween = (fromIso: string, toIso: string): Promise<Session[]> =>
-  getSessionsBetween({ data: { from: fromIso, to: toIso } });
+  getSessionsBetween({ data: { from: fromIso, to: toIso, device: deviceId() } });
 
 export const fetchMonth = (y: number, m: number) => {
   const r = monthRangeUtc(y, m);
@@ -35,13 +39,14 @@ export const fetchMonth = (y: number, m: number) => {
 };
 
 /** Todo o periodo registrado, para a ficha de ponto completa. */
-export const fetchAllSessions = (): Promise<Session[]> => getAllSessions();
+export const fetchAllSessions = (): Promise<Session[]> =>
+  getAllSessions({ data: { device: deviceId() } });
 
 /** Nome e CPF do titular, gravados no cadastro da instalacao. */
-export const fetchTitular = () => getTitular();
+export const fetchTitular = () => getTitular({ data: { device: deviceId() } });
 
 /** Valor da hora de cada mes fechado, para somar no periodo completo. */
-export const fetchAllRates = () => getAllRates();
+export const fetchAllRates = () => getAllRates({ data: { device: deviceId() } });
 
 /**
  * Confere a senha de confirmacao. O servidor decide sempre que responde; o hash
@@ -50,7 +55,7 @@ export const fetchAllRates = () => getAllRates();
  */
 export const verifyPin = async (pin: string): Promise<PinResult> => {
   try {
-    return await checkPin({ data: { pin } });
+    return await checkPin({ data: { pin, device: deviceId() } });
   } catch {
     if (await verifyPinOffline(pin)) return { ok: true, motivo: "ok", restantes: 0 };
     return { ok: false, motivo: "sem_conexao", restantes: 0 };
@@ -66,7 +71,9 @@ const geoArgs = (geo?: GeoFix) => ({
 /** Never throws: a network failure is reported as ok:false so the caller can queue the tap. */
 export async function startSession(at?: string, geo?: GeoFix): Promise<StartOutcome> {
   try {
-    const result = await startWork({ data: { ...(at ? { at } : {}), ...geoArgs(geo) } });
+    const result = await startWork({
+      data: { ...(at ? { at } : {}), ...geoArgs(geo), device: deviceId() },
+    });
     return { ok: true, session: result.session };
   } catch {
     return { ok: false, session: null };
@@ -76,7 +83,9 @@ export async function startSession(at?: string, geo?: GeoFix): Promise<StartOutc
 /** Never throws: returns false when the server could not record the exit. */
 export async function endSession(id: string, endedAt?: string, geo?: GeoFix): Promise<boolean> {
   try {
-    return await endWork({ data: { id, ...(endedAt === undefined ? {} : { endedAt }), ...geoArgs(geo) } });
+    return await endWork({
+      data: { id, ...(endedAt === undefined ? {} : { endedAt }), ...geoArgs(geo), device: deviceId() },
+    });
   } catch {
     return false;
   }
@@ -85,7 +94,7 @@ export async function endSession(id: string, endedAt?: string, geo?: GeoFix): Pr
 /** Correcao com motivo. Nunca lanca: a tela mostra a mensagem devolvida. */
 export async function fixSession(id: string, endedAt: string, reason: string): Promise<string | null> {
   try {
-    await correctWork({ data: { id, endedAt, reason } });
+    await correctWork({ data: { id, endedAt, reason, device: deviceId() } });
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : "Não foi possível corrigir.";
@@ -94,14 +103,17 @@ export async function fixSession(id: string, endedAt: string, reason: string): P
 
 /** Hourly rate preserved for a given month's closing, or null when never saved. */
 export const fetchRate = (y: number, m: number): Promise<number | null> =>
-  getMonthRate({ data: { year: y, month: m } }).then((r) => r?.hourlyRate ?? null);
+  getMonthRate({ data: { year: y, month: m, device: deviceId() } }).then((r) => r?.hourlyRate ?? null);
 
 export const saveRate = (
   y: number,
   m: number,
   rate: number | null,
   totals: { totalSeconds: number; daysWorked: number; sessionCount: number },
-) => saveMonthRate({ data: { year: y, month: m, hourlyRate: rate, ...totals } });
+) =>
+  saveMonthRate({
+    data: { year: y, month: m, hourlyRate: rate, ...totals, device: deviceId() },
+  });
 
 /** Estado deste aparelho: liberado ou precisa da senha. */
 export const fetchDeviceState = () => checkDevice({ data: { device: deviceId() } });
@@ -111,7 +123,7 @@ export const authorizeThisDevice = (pin: string) =>
   authorizeDevice({ data: { device: deviceId(), pin } });
 
 /** Local de trabalho em uso agora. */
-export const fetchWorkplace = () => getWorkplace();
+export const fetchWorkplace = () => getWorkplace({ data: { device: deviceId() } });
 
 /** Troca o local de trabalho, com motivo. */
 export const saveWorkplace = (
@@ -128,11 +140,12 @@ export const saveWorkplace = (
       lat: local?.lat ?? null,
       lng: local?.lng ?? null,
       raioMetros: local?.raioMetros ?? 300,
+      device: deviceId(),
     },
   });
 
 /** Histórico das trocas de local. */
-export const fetchWorkplaceHistory = () => getWorkplaceHistory();
+export const fetchWorkplaceHistory = () => getWorkplaceHistory({ data: { device: deviceId() } });
 
 /** Estado de integridade do banco, para a tela de conferência. */
 export const fetchIntegrityState = () => getIntegrityState();

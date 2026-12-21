@@ -21,36 +21,81 @@ async function registrar<T>(nome: string, corpo: () => Promise<T>): Promise<T> {
   }
 }
 
-export const getOpenSession = createServerFn({ method: "GET" }).handler(async () => {
-  const { selectOpenSession } = await import("./sessions.server");
-  return registrar("getOpenSession", () => selectOpenSession());
-});
+const devicePattern = /^[A-Za-z0-9-]{16,64}$/;
+
+/** Erro unico de aparelho nao liberado: a tela reconhece esta frase. */
+const MSG_APARELHO = "Este aparelho não está liberado. Digite a senha de 6 números.";
+
+/** Normaliza o codigo do aparelho que veio na chamada. */
+function toDeviceInput(data: { device?: string } | undefined): { device: string } {
+  if (typeof data?.device !== "string" || !devicePattern.test(data.device)) {
+    throw new Error(MSG_APARELHO);
+  }
+  return { device: data.device };
+}
+
+/**
+ * A senha protege a LEITURA, nao so a tela.
+ *
+ * Antes, as funcoes de leitura respondiam para qualquer um que soubesse o
+ * endereco do site: historico, ficha, CPF e coordenadas eram publicos, porque
+ * a trava do aparelho vivia no navegador. Agora o servidor so entrega dado
+ * pessoal para um aparelho que esta em `trusted_devices` — e entrar nessa lista
+ * exige a senha de 6 numeros (device_authorize).
+ */
+async function exigirAparelho(device: string): Promise<void> {
+  const { checkDevice } = await import("./sessions.server");
+  const r = await checkDevice(device);
+  if (!r.conhecido) throw new Error(MSG_APARELHO);
+}
+
+export const getOpenSession = createServerFn({ method: "GET" })
+  .validator(toDeviceInput)
+  .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
+    const { selectOpenSession } = await import("./sessions.server");
+    return registrar("getOpenSession", () => selectOpenSession());
+  });
 
 export const getSessionsBetween = createServerFn({ method: "GET" })
-  .validator(toRangeInput)
+  .validator((data: { from: string; to: string; device?: string }) => ({
+    ...toRangeInput(data),
+    ...toDeviceInput(data),
+  }))
   .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
     const { selectSessionsBetween } = await import("./sessions.server");
     return registrar("getSessionsBetween", () => selectSessionsBetween(data.from, data.to));
   });
 
-export const getAllSessions = createServerFn({ method: "GET" }).handler(async () => {
-  const { selectAllSessions } = await import("./sessions.server");
-  return registrar("getAllSessions", () => selectAllSessions());
-});
+export const getAllSessions = createServerFn({ method: "GET" })
+  .validator(toDeviceInput)
+  .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
+    const { selectAllSessions } = await import("./sessions.server");
+    return registrar("getAllSessions", () => selectAllSessions());
+  });
 
-export const getTitular = createServerFn({ method: "GET" }).handler(async () => {
-  const { selectTitular } = await import("./sessions.server");
-  return registrar("getTitular", () => selectTitular());
-});
+export const getTitular = createServerFn({ method: "GET" })
+  .validator(toDeviceInput)
+  .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
+    const { selectTitular } = await import("./sessions.server");
+    return registrar("getTitular", () => selectTitular());
+  });
 
-export const getAllRates = createServerFn({ method: "GET" }).handler(async () => {
-  const { selectAllRates } = await import("./sessions.server");
-  return registrar("getAllRates", () => selectAllRates());
-});
+export const getAllRates = createServerFn({ method: "GET" })
+  .validator(toDeviceInput)
+  .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
+    const { selectAllRates } = await import("./sessions.server");
+    return registrar("getAllRates", () => selectAllRates());
+  });
 
 /**
  * Estado de integridade do banco: impressao digital do schema e ultimo marco.
- * Nao exige senha: serve para conferencia, nao para escrever nada.
+ * Continua sem aparelho de proposito: nao devolve dado pessoal nenhum (so o
+ * hash da estrutura), e precisa responder para a conferencia e para o cron.
  */
 export const getIntegrityState = createServerFn({ method: "GET" }).handler(async () => {
   const { selectIntegrityState } = await import("./sessions.server");
@@ -62,13 +107,14 @@ export const getIntegrityState = createServerFn({ method: "GET" }).handler(async
  * funcao do banco ainda bloqueia por 5 minutos depois de 5 erros seguidos.
  */
 export const checkPin = createServerFn({ method: "POST" })
-  .validator((data: { pin: string }) => {
+  .validator((data: { pin: string; device?: string }) => {
     if (typeof data?.pin !== "string" || !/^[0-9]{6}$/.test(data.pin)) {
       throw new Error("A senha tem 6 números.");
     }
-    return { pin: data.pin };
+    return { pin: data.pin, ...toDeviceInput(data) };
   })
   .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
     const { verifyPin } = await import("./sessions.server");
     return registrar("checkPin", () => verifyPin(data.pin));
   });
@@ -99,14 +145,21 @@ export const startWork = createServerFn({ method: "POST" })
   .validator(
     (
       data:
-        | { at?: string; lat?: number | null; lng?: number | null; geoStatus?: string | null }
+        | {
+            at?: string;
+            lat?: number | null;
+            lng?: number | null;
+            geoStatus?: string | null;
+            device?: string;
+          }
         | undefined,
     ) => {
       if (data?.at !== undefined && !isIso(data.at)) throw new Error("Horário inválido.");
-      return { at: data?.at, ...geoFields(data ?? {}) };
+      return { at: data?.at, ...geoFields(data ?? {}), ...toDeviceInput(data) };
     },
   )
   .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
     const { insertStart } = await import("./sessions.server");
     return registrar("startWork", () =>
       insertStart({ startedAt: data.at, lat: data.lat, lng: data.lng, geoStatus: data.geoStatus }),
@@ -121,13 +174,15 @@ export const endWork = createServerFn({ method: "POST" })
       lat?: number | null;
       lng?: number | null;
       geoStatus?: string | null;
+      device?: string;
     }) => {
       if (!data?.id) throw new Error("Sessão inválida.");
       if (data.endedAt !== undefined && !isIso(data.endedAt)) throw new Error("Horário inválido.");
-      return { id: data.id, endedAt: data.endedAt, ...geoFields(data) };
+      return { id: data.id, endedAt: data.endedAt, ...geoFields(data), ...toDeviceInput(data) };
     },
   )
   .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
     const { updateEnd } = await import("./sessions.server");
     return registrar("endWork", () =>
       updateEnd({
@@ -142,33 +197,45 @@ export const endWork = createServerFn({ method: "POST" })
 
 /** Correcao com motivo: passa pela funcao do banco, que audita e recalcula o lacre. */
 export const correctWork = createServerFn({ method: "POST" })
-  .validator((data: { id: string; endedAt: string; reason: string }) => {
+  .validator((data: { id: string; endedAt: string; reason: string; device?: string }) => {
     if (!data?.id) throw new Error("Sessão inválida.");
     if (!isIso(data.endedAt)) throw new Error("Horário inválido.");
     if (!data.reason || data.reason.trim().length < 3)
       throw new Error("Informe o motivo da correção.");
-    return { id: data.id, endedAt: data.endedAt, reason: data.reason.trim().slice(0, 300) };
+    return {
+      id: data.id,
+      endedAt: data.endedAt,
+      reason: data.reason.trim().slice(0, 300),
+      ...toDeviceInput(data),
+    };
   })
   .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
     const { correctEnd } = await import("./sessions.server");
     return registrar("correctWork", () => correctEnd(data.id, data.endedAt, data.reason));
   });
 
 export const getMonthRate = createServerFn({ method: "GET" })
-  .validator(toMonthInput)
+  .validator((data: { year: number | string; month: number | string; device?: string }) => ({
+    ...toMonthInput(data),
+    ...toDeviceInput(data),
+  }))
   .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
     const { selectMonthRate } = await import("./sessions.server");
     return registrar("getMonthRate", () => selectMonthRate(data.year, data.month));
   });
 
 export const saveMonthRate = createServerFn({ method: "POST" })
-  .validator(toMonthRateInput)
+  .validator((data: Parameters<typeof toMonthRateInput>[0] & { device?: string }) => ({
+    ...toMonthRateInput(data),
+    ...toDeviceInput(data),
+  }))
   .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
     const { upsertMonthRate } = await import("./sessions.server");
     await registrar("saveMonthRate", () => upsertMonthRate(data));
   });
-
-const devicePattern = /^[A-Za-z0-9-]{16,64}$/;
 
 /**
  * Este aparelho ja esta liberado? A resposta tambem diz quantos existem, para a
@@ -209,10 +276,13 @@ export const authorizeDevice = createServerFn({ method: "POST" })
   });
 
 /** Local de trabalho em uso agora (a empresa onde ele esta). */
-export const getWorkplace = createServerFn({ method: "GET" }).handler(async () => {
-  const { selectWorkplace } = await import("./sessions.server");
-  return registrar("getWorkplace", () => selectWorkplace());
-});
+export const getWorkplace = createServerFn({ method: "GET" })
+  .validator(toDeviceInput)
+  .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
+    const { selectWorkplace } = await import("./sessions.server");
+    return registrar("getWorkplace", () => selectWorkplace());
+  });
 
 /** Troca o local de trabalho. Exige motivo e deixa rastro em workplace_audit. */
 export const changeWorkplace = createServerFn({ method: "POST" })
@@ -224,6 +294,7 @@ export const changeWorkplace = createServerFn({ method: "POST" })
       lat?: number | null;
       lng?: number | null;
       raioMetros?: number | null;
+      device?: string;
     }) => {
       if (typeof data?.endereco !== "string" || data.endereco.trim().length < 5) {
         throw new Error("Informe o endereço do local de trabalho.");
@@ -246,10 +317,12 @@ export const changeWorkplace = createServerFn({ method: "POST" })
         lat: temCoordenada ? lat : null,
         lng: temCoordenada ? lng : null,
         raioMetros,
+        ...toDeviceInput(data),
       };
     },
   )
   .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
     const { setWorkplace } = await import("./sessions.server");
     await registrar("changeWorkplace", () =>
       setWorkplace(data.nome, data.endereco, data.reason, data.lat, data.lng, data.raioMetros),
@@ -257,7 +330,10 @@ export const changeWorkplace = createServerFn({ method: "POST" })
   });
 
 /** Histórico das trocas de local, para conferência. */
-export const getWorkplaceHistory = createServerFn({ method: "GET" }).handler(async () => {
-  const { selectWorkplaceHistory } = await import("./sessions.server");
-  return registrar("getWorkplaceHistory", () => selectWorkplaceHistory());
-});
+export const getWorkplaceHistory = createServerFn({ method: "GET" })
+  .validator(toDeviceInput)
+  .handler(async ({ data }) => {
+    await exigirAparelho(data.device);
+    const { selectWorkplaceHistory } = await import("./sessions.server");
+    return registrar("getWorkplaceHistory", () => selectWorkplaceHistory());
+  });

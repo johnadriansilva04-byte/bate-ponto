@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 import type { PinResult } from "./pin";
 import type { Session } from "./hours";
+import { deveFechar, limiteDaSessao, STATUS_AUTO } from "./fechamento";
 
 // Uma unica string literal: o Supabase infere os tipos a partir dela, e uma
 // concatenacao com "+" viraria "string" e derrubaria a checagem de tipos.
@@ -13,8 +14,41 @@ const SESSION_COLUMNS =
 
 export type StartResult = { session: Session | null; alreadyOpen: boolean };
 
+/** Sessao aberta, sem passar pela trava automatica (evita recursao). */
+async function openSessionRaw(): Promise<Session | null> {
+  const { data, error } = await supabaseAdmin
+    .from("work_sessions")
+    .select(SESSION_COLUMNS)
+    .is("ended_at", null)
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ?? null;
+}
+
+/**
+ * Fecha a sessao esquecida as 06:00 (America/Sao_Paulo) do dia seguinte ao
+ * inicio, gravando esse instante — nao o instante em que o servidor percebeu.
+ * A saida fica marcada como automatica para a ficha poder dizer a verdade.
+ * Roda antes de qualquer leitura e no cron diario de /api/health.
+ */
+export async function closeForgottenSessions(agora = new Date()): Promise<number> {
+  const aberta = await openSessionRaw();
+  if (!aberta || !deveFechar(aberta.started_at, agora.toISOString())) return 0;
+
+  const { error } = await supabaseAdmin
+    .from("work_sessions")
+    .update({ ended_at: limiteDaSessao(aberta.started_at), end_geo_status: STATUS_AUTO })
+    .eq("id", aberta.id)
+    .is("ended_at", null);
+  if (error) throw new Error(error.message);
+  return 1;
+}
+
 /** Todas as sessoes, da mais antiga para a mais nova. Usado na ficha completa. */
 export async function selectAllSessions(): Promise<Session[]> {
+  await closeForgottenSessions();
   const { data, error } = await supabaseAdmin
     .from("work_sessions")
     .select(SESSION_COLUMNS)
@@ -37,19 +71,13 @@ export async function selectTitular(): Promise<{ nome: string | null; cpf: strin
 
 /** Existing open session, or null. Used both by the UI and by the outbox replay. */
 export async function selectOpenSession(): Promise<Session | null> {
-  const { data, error } = await supabaseAdmin
-    .from("work_sessions")
-    .select(SESSION_COLUMNS)
-    .is("ended_at", null)
-    .order("started_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return data ?? null;
+  await closeForgottenSessions();
+  return openSessionRaw();
 }
 
 /** Sessions overlapping a UTC range (includes ones started the day before that cross midnight). */
 export async function selectSessionsBetween(fromIso: string, toIso: string): Promise<Session[]> {
+  await closeForgottenSessions();
   const before = new Date(new Date(fromIso).getTime() - 2 * 86400000).toISOString();
   const { data, error } = await supabaseAdmin
     .from("work_sessions")
@@ -74,6 +102,9 @@ export type StartInput = {
  * instead of failing: the caller never has to reason about duplicates.
  */
 export async function insertStart(input: StartInput = {}): Promise<StartResult> {
+  // Sessao vencida nao pode bloquear a entrada de hoje pelo indice unico.
+  await closeForgottenSessions();
+
   const row: TablesInsert<"work_sessions"> = {};
   if (input.startedAt) row.started_at = input.startedAt;
   if (input.lat !== null && input.lat !== undefined) row.start_latitude = input.lat;

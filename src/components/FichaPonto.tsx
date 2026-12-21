@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { fmtDate, fmtTime, formatBRL, formatDuration, sessionSeconds, type Session } from "@/lib/hours";
 import { formatCoords, geoLabel } from "@/lib/geo";
+import { STATUS_AUTO } from "@/lib/fechamento";
 import { TITULAR } from "@/lib/titular";
 import { BUILD } from "@/lib/version";
 import { MARCO_ATUAL } from "@/lib/integridade";
@@ -20,16 +21,23 @@ type Props = {
   localTrabalho?: string | null;
 };
 
-const linha = (s: Session) => ({
-  data: fmtDate(s.started_at),
-  entrada: fmtTime(s.started_at),
-  saida: s.ended_at ? fmtTime(s.ended_at) : "em aberto",
-  duracao: s.ended_at ? formatDuration(sessionSeconds(s) ?? 0) : "—",
-  gps: `${formatCoords(s.start_latitude, s.start_longitude)} → ${formatCoords(s.end_latitude, s.end_longitude)}`,
-  geo: s.start_geo_status === "ok" && s.end_geo_status === "ok" ? "" : geoLabel(s.end_geo_status ?? s.start_geo_status),
-  hash: s.session_hash ?? "—",
-  local: s.workplace_label ?? null,
-});
+const linha = (s: Session) => {
+  // Saida automatica nao e leitura de GPS: sai da observacao de localizacao e
+  // ganha a sua propria, para a ficha nao dizer "local" onde houve fechamento.
+  const auto = s.end_geo_status === STATUS_AUTO;
+  const fim = auto ? null : s.end_geo_status;
+  return {
+    data: fmtDate(s.started_at),
+    entrada: fmtTime(s.started_at),
+    saida: s.ended_at ? fmtTime(s.ended_at) : "em aberto",
+    duracao: s.ended_at ? formatDuration(sessionSeconds(s) ?? 0) : "—",
+    gps: `${formatCoords(s.start_latitude, s.start_longitude)} → ${formatCoords(s.end_latitude, s.end_longitude)}`,
+    geo: s.start_geo_status === "ok" && fim === "ok" ? "" : geoLabel(fim ?? s.start_geo_status),
+    auto,
+    hash: s.session_hash ?? "—",
+    local: s.workplace_label ?? null,
+  };
+};
 
 /**
  * Ficha de ponto em folha A4. Fica escondida na tela e so aparece na impressao
@@ -113,6 +121,15 @@ export function FichaPonto({ sessions, periodo, valorHora, totalSeconds, diasTra
                     </td>
                   </tr>
                 )}
+                {l.auto && (
+                  <tr>
+                    <td colSpan={6} className="ficha-obs">
+                      Observação de fechamento: a saída foi fechada automaticamente pelo aplicativo às 06:00 do dia
+                      seguinte ao início, porque o titular não tocou em FINALIZAR. O horário fechado entra no lacre;
+                      esta observação, não.
+                    </td>
+                  </tr>
+                )}
                 {l.local && l.local !== localTrabalho && (
                   <tr>
                     <td colSpan={6} className="ficha-obs">
@@ -152,6 +169,11 @@ export function FichaPonto({ sessions, periodo, valorHora, totalSeconds, diasTra
           Cada linha desta ficha traz um código de integridade SHA-256 calculado no servidor sobre os horários e as
           coordenadas do respectivo registro. Qualquer alteração posterior no conteúdo muda o código, o que permite
           verificar a autenticidade do documento.
+        </p>
+        <p>
+          <strong>Regra de fechamento:</strong> sessão sem FINALIZAR é fechada automaticamente às 06:00 do dia seguinte
+          ao início, e a ficha informa quando isso ocorreu. A regra existe para uma sessão esquecida não virar 24 horas
+          de jornada.
         </p>
         <p>
           <strong>Declaração de integridade:</strong> em {MARCO_ATUAL.declaradoEm}, a estrutura do banco de dados foi

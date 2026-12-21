@@ -119,6 +119,21 @@ export const MARCOS: readonly MarcoIntegridade[] = [
     ancoraId: 5,
     prova: "Supabase → Logs → Postgres (log_statement='mod'), marco 4 gravado em 2026-10-28T10:14:17Z; o INSERT de teste (id 4, impressao deadbeef, nota TESTE-JOHN) aparece no mesmo log as 10:08:18Z, junto com o DISABLE/DELETE/ENABLE que o removeu as 10:08:58Z",
   },
+  {
+    declaradoEm: "21/12/2026 10:55",
+    declaradoEmUtc: "2026-12-21T13:55:00Z",
+    versao: "1.1.0",
+    // Este marco tambem nao declara mudanca de estrutura: a impressao e
+    // IDENTICA a dos marcos 3 e 4. O que a versao 1.1.0 mudou foi comportamento:
+    // a sessao esquecida passa a fechar sozinha as 06:00 do dia seguinte, o app
+    // sugere o toque quando o GPS mostra chegada/saida, e a leitura do historico
+    // passa a exigir aparelho liberado. A nota do erro da 1.0.1 (sessao de
+    // 11/12/2026 aberta por 24h16min) fica gravada em integrity_anchors pela
+    // migration 0010. A impressao igual e a prova de que nada de estrutura mudou.
+    impressaoEsquema: "6293e0a2a4e5245029441e4eaa78db8258b5e2ab8b4a0b95c707715824a4eaec",
+    ancoraId: 6,
+    prova: "Supabase → Logs → Postgres: o INSERT do marco 6 em public.integrity_anchors (migration 0010, nota VERSAO 1.1.0) aparece com data e usuario, no mesmo log que registra todo DDL",
+  },
 ];
 
 export const MARCO_ZERO: MarcoIntegridade = MARCOS[0]!;

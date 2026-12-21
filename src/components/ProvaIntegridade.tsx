@@ -4,6 +4,7 @@ import { fetchIntegrityState } from "@/lib/sessions-api";
 import { MARCO_ATUAL, impressaoCurta } from "@/lib/integridade";
 import { conferirIntegridade } from "@/lib/conferencia";
 import { FINALIDADE } from "@/lib/finalidade";
+import { BUILD } from "@/lib/version";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 /**
@@ -53,6 +54,13 @@ export function ProvaIntegridade() {
       <div className="mt-4 rounded-2xl bg-secondary p-4">
         <p className="font-bold text-foreground">Para que serve este registro</p>
         <p className="mt-2 text-base text-muted-foreground">{FINALIDADE.proposito}</p>
+      </div>
+
+      {/* O que mudou nesta versao. A mesma nota esta gravada no banco
+          (integrity_anchors, marco 6), para nao depender so do codigo. */}
+      <div className="mt-4 rounded-2xl bg-secondary p-4">
+        <p className="font-bold text-foreground">Última versão ({BUILD.versao})</p>
+        <p className="mt-2 text-base text-muted-foreground">{BUILD.nota}</p>
       </div>
 
       <Collapsible>

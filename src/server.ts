@@ -20,11 +20,12 @@ console.log(
 // suficiente parado a ponto de ser pausado. Tambem serve de sonda honesta:
 // diz se o banco respondeu e qual versao esta no ar, sem inventar causa.
 async function healthResponse(): Promise<Response> {
-  const corpo: { ok: boolean; versao: string; codigo: string; banco: string } = {
+  const corpo: { ok: boolean; versao: string; codigo: string; banco: string; fechadas: number } = {
     ok: false,
     versao: BUILD.versao,
     codigo: BUILD.modificadoEm,
     banco: "nao_verificado",
+    fechadas: 0,
   };
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -32,6 +33,21 @@ async function healthResponse(): Promise<Response> {
     if (error) throw new Error(error.message);
     corpo.ok = true;
     corpo.banco = "respondeu";
+
+    // Varredura diaria da sessao esquecida. O fechamento tambem roda em toda
+    // leitura do app; este aqui garante que ele aconteca mesmo se ninguem abrir
+    // o aplicativo naquele dia. O horario gravado e sempre 06:00, nao a hora em
+    // que o cron passou.
+    try {
+      const { closeForgottenSessions } = await import("@/lib/sessions.server");
+      corpo.fechadas = await closeForgottenSessions();
+      if (corpo.fechadas > 0) {
+        console.log("[meu-ponto] sessao esquecida fechada automaticamente as 06:00");
+      }
+    } catch (erro) {
+      // A falha da varredura nao muda o diagnostico do banco.
+      console.error("[meu-ponto] varredura de sessao esquecida falhou:", erro);
+    }
   } catch (erro) {
     corpo.banco = erro instanceof Error ? erro.message : String(erro);
     console.error("[meu-ponto] batimento do banco falhou:", corpo.banco);

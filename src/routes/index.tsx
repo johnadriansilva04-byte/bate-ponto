@@ -21,7 +21,8 @@ import {
   startSession,
 } from "@/lib/sessions-api";
 import { hasPending, pendingEvents, queue, flush } from "@/lib/outbox";
-import { decidirAviso, getPosition, type AvisoFora, type GeoFix } from "@/lib/geo";
+import { decidirAviso, getPosition, sugestaoDeToque, type AvisoFora, type GeoFix } from "@/lib/geo";
+import { limiteDaSessao } from "@/lib/fechamento";
 import { PinPad } from "@/components/PinPad";
 import { AvisoForaLocal } from "@/components/AvisoForaLocal";
 import { WorkplaceDialog } from "@/components/WorkplaceDialog";
@@ -99,6 +100,9 @@ function Punch() {
   // Ponto registrado fora do local previsto: guarda os dados do toque para o
   // aviso vermelho. null = nada a avisar (dentro do raio, ou sem GPS).
   const [foraLocal, setForaLocal] = useState<AvisoFora | null>(null);
+  // Gatilho de chegada/saida: o app olha o GPS quando abre e sugere o toque.
+  // Sugere — nao bate ponto. Quem confirma e ele, com a senha.
+  const [sugestao, setSugestao] = useState<"entrar" | "sair" | null>(null);
 
   const nome = primeiroNome();
 
@@ -155,6 +159,33 @@ function Punch() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [sync]);
+
+  // Gatilho do local: ao abrir o app (e ao voltar para ele), uma leitura de GPS
+  // responde "chegou" ou "saiu" e mostra o botao do toque. Navegador nao
+  // acompanha GPS em segundo plano, entao o toque continua sendo dele.
+  useEffect(() => {
+    let vivo = true;
+    const olhar = async () => {
+      if (document.visibilityState !== "visible") return;
+      const w = local.data;
+      if (!w || w.latitude === null || w.longitude === null) return;
+      const geo = await getPosition();
+      if (!vivo) return;
+      setSugestao(
+        sugestaoDeToque(
+          geo,
+          { endereco: w.endereco, latitude: w.latitude, longitude: w.longitude, raioMetros: w.raioMetros },
+          !!running,
+        ),
+      );
+    };
+    void olhar();
+    document.addEventListener("visibilitychange", olhar);
+    return () => {
+      vivo = false;
+      document.removeEventListener("visibilitychange", olhar);
+    };
+  }, [local.data, running]);
 
   const punch = useMutation({
     mutationFn: async (geo: GeoFix) => {
@@ -215,6 +246,7 @@ function Punch() {
     setNotice(null);
     setPinFor(null);
     setForaLocal(null);
+    setSugestao(null);
     // A saudacao e escolhida antes de esperar o GPS, para o texto ser o do
     // toque que ele acabou de fazer.
     const eraFinalizar = !!running;
@@ -252,7 +284,11 @@ function Punch() {
 
   const loading = open.isLoading && !pendingStart;
   const broken = open.isError && !pendingStart;
-  const longOpen = running && elapsed > LONG_SESSION;
+  // A sessao e fechada sozinha as 06:00 do dia seguinte. O aviso de "esqueceu de
+  // finalizar" aparece perto desse limite, nao so depois de 16 horas.
+  const limite = running ? limiteDaSessao(running.started_at) : null;
+  const pertoDoLimite = !!limite && now.getTime() >= new Date(limite).getTime() - 3 * 3600000;
+  const longOpen = !!running && (elapsed > LONG_SESSION || pertoDoLimite);
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-6 text-center">
@@ -289,6 +325,29 @@ function Punch() {
         />
       )}
 
+      {/* Gatilho do local: ele chegou ou saiu, e o app oferece o toque. */}
+      {sugestao && !busy && (
+        <div className="w-full rounded-3xl border-2 border-primary bg-card p-5 text-left shadow-soft">
+          <p className="text-xl font-extrabold text-primary">
+            {sugestao === "entrar" ? "Você chegou no local de trabalho" : "Você saiu do local de trabalho"}
+          </p>
+          <p className="mt-1 text-base text-muted-foreground">
+            {sugestao === "entrar"
+              ? "Quer bater a entrada agora?"
+              : "Quer bater a saída agora? Se ainda estiver trabalhando, é só ignorar."}
+          </p>
+          <button
+            onClick={press}
+            className="mt-3 min-h-16 w-full rounded-2xl bg-primary px-4 text-xl font-extrabold text-primary-foreground"
+          >
+            {sugestao === "entrar" ? "BATER ENTRADA" : "BATER SAÍDA"}
+          </button>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Confirma com a senha, como sempre. O aplicativo não bate ponto sozinho.
+          </p>
+        </div>
+      )}
+
       {offline && (
         <p className="flex items-center gap-2 rounded-2xl bg-warning px-4 py-3 text-lg font-bold text-warning-foreground">
           <WifiOff className="h-6 w-6" /> Sem internet
@@ -316,8 +375,8 @@ function Punch() {
           </p>
           <p className="text-lg">
             A sessão está aberta desde {fmtDate(running!.started_at)} às{" "}
-            {fmtTime(running!.started_at)}. Encerre agora ou ajuste o horário no Histórico. Nada é
-            encerrado sozinho.
+            {fmtTime(running!.started_at)}. Se você já terminou, finalize agora com o horário certo.
+            Às 06:00 de amanhã ela é fechada automaticamente, para não virar 24 horas.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <button
