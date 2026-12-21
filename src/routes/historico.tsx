@@ -17,6 +17,7 @@ import {
   dayKey, earningsCents, fmtDate, fmtTime, formatBRL, formatDuration, isoToLocalInput, sessionSeconds,
   type Session,
 } from "@/lib/hours";
+import { diaSuspeito, sessaoSuspeita } from "@/lib/conferir";
 import { STATUS_ENTRADA_AUTO, observacaoSaidaAutomatica } from "@/lib/ponto-auto";
 import {
   CONTATOS, cicloAnterior, cicloEmFoco, cicloSeguinte, intervaloDoCiclo, podeEmitir, resumoDoCiclo,
@@ -403,7 +404,14 @@ function TabelaDoCiclo({
                     <td className="px-2 py-2.5">
                       {s.ended_at ? (
                         <>
-                          {fmtTime(s.ended_at)}
+                          <span className={sessaoSuspeita(s) ? "font-bold text-destructive" : undefined}>
+                            {fmtTime(s.ended_at)}
+                          </span>
+                          {sessaoSuspeita(s) && (
+                            <span className="ml-1 rounded bg-destructive/20 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-destructive">
+                              conferir
+                            </span>
+                          )}
                           <button
                             onClick={() => onFix(s)}
                             aria-label="Corrigir a saída deste dia"
@@ -421,9 +429,20 @@ function TabelaDoCiclo({
                     </td>
                     {i === 0 && (
                       <td rowSpan={linhas} className="px-3 py-2.5 text-right align-top">
-                        <span className="inline-block rounded-lg bg-amber-400/20 px-2 py-1 font-bold text-amber-300">
+                        <span
+                          className={
+                            diaSuspeito(d.segundos)
+                              ? "inline-block rounded-lg bg-destructive/20 px-2 py-1 font-bold text-destructive"
+                              : "inline-block rounded-lg bg-amber-400/20 px-2 py-1 font-bold text-amber-300"
+                          }
+                        >
                           {formatDuration(d.segundos)}
                         </span>
+                        {diaSuspeito(d.segundos) && (
+                          <div className="mt-1 text-[10px] font-bold uppercase tracking-wide text-destructive">
+                            conferir
+                          </div>
+                        )}
                       </td>
                     )}
                   </tr>
