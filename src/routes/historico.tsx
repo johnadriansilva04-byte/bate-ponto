@@ -57,6 +57,9 @@ function History() {
   // do dia 21 em diante. "tudo" mostra a linha do tempo inteira, para a ficha.
   const [scope, setScope] = useState<"ciclo" | "tudo">("ciclo");
   const [fixing, setFixing] = useState<Session | null>(null);
+  // Intervalo do "período inteiro": o titular escolhe o dia de início e de fim.
+  const [de, setDe] = useState("");
+  const [ate, setAte] = useState("");
   // null = nada; guarda o nome do contato enquanto o PDF e gerado.
   const [enviando, setEnviando] = useState<string | null>(null);
 
@@ -78,10 +81,35 @@ function History() {
   // Ciclo passado ja fechou; o atual so a partir do dia 21.
   const fechado = offset < 0 || podeEmitir(now);
 
+  // Primeiro dia e último dia com registro: o intervalo começa neles.
+  useEffect(() => {
+    const sessoes = allQ.data ?? [];
+    if (sessoes.length === 0 || (de && ate)) return;
+    const ordenadas = [...sessoes].sort((a, b) => a.started_at.localeCompare(b.started_at));
+    setDe(diaDe(ordenadas[0]!.started_at));
+    setAte(diaDe(ordenadas[ordenadas.length - 1]!.started_at));
+  }, [allQ.data, de, ate]);
+
+  // Cada sessão conta no dia em que começou, igual ao resto do aplicativo.
+  const sessoesDoPeriodo = useMemo(() => {
+    const todas = allQ.data ?? [];
+    if (!de || !ate) return todas;
+    return todas.filter((s) => {
+      const k = diaDe(s.started_at);
+      return k >= de && k <= ate;
+    });
+  }, [allQ.data, de, ate]);
+
+  const periodo = useMemo(() => {
+    if (!de || !ate) return null;
+    const rotulo = `${brDoDia(de)} a ${brDoDia(ate)}`;
+    return resumoDoCiclo(sessoesDoPeriodo, { inicio: de, fim: ate, rotulo });
+  }, [de, ate, sessoesDoPeriodo]);
+
   const fichaSessions = useMemo(() => {
-    if (scope === "tudo") return allQ.data ?? [];
+    if (scope === "tudo") return sessoesDoPeriodo;
     return (q.data ?? []).slice().sort((a, b) => a.started_at.localeCompare(b.started_at));
-  }, [scope, allQ.data, q.data]);
+  }, [scope, sessoesDoPeriodo, q.data]);
 
   const fichaTotal = useMemo(
     () => fichaSessions.reduce((acc, s) => acc + (sessionSeconds(s) ?? 0), 0),
@@ -94,22 +122,9 @@ function History() {
 
   const periodLabel = useMemo(() => {
     if (scope === "ciclo") return `Ciclo ${ciclo.rotulo}`;
-    const first = fichaSessions[0];
-    const last = fichaSessions[fichaSessions.length - 1];
-    if (!first || !last) return "todo o período";
-    return `${fmtDate(first.started_at)} a ${fmtDate(last.started_at)}`;
-  }, [scope, fichaSessions, ciclo]);
-
-  // Período inteiro: todos os registros do aplicativo, do primeiro ao último dia.
-  const periodo = useMemo(() => {
-    const sessoes = allQ.data ?? [];
-    if (sessoes.length === 0) return null;
-    const ordenadas = [...sessoes].sort((a, b) => a.started_at.localeCompare(b.started_at));
-    const inicio = diaDe(ordenadas[0]!.started_at);
-    const fim = diaDe(ordenadas[ordenadas.length - 1]!.started_at);
-    const rotulo = `${fmtDate(ordenadas[0]!.started_at)} a ${fmtDate(ordenadas[ordenadas.length - 1]!.started_at)}`;
-    return resumoDoCiclo(sessoes, { inicio, fim, rotulo });
-  }, [allQ.data]);
+    if (de && ate) return `Período ${brDoDia(de)} a ${brDoDia(ate)}`;
+    return "todo o período";
+  }, [scope, de, ate, ciclo]);
 
   const enviarPeriodo = async (contato: Contato) => {
     if (!periodo) return;
@@ -261,6 +276,36 @@ function History() {
           >
             VOLTAR PARA O CICLO
           </button>
+          <section className="no-print space-y-3 rounded-3xl border-2 border-primary bg-card p-5 shadow-soft">
+            <h2 className="font-display text-lg font-extrabold text-primary">ESCOLHER O PERÍODO</h2>
+            <div className="flex gap-3">
+              <label className="flex-1 text-sm font-bold">
+                De
+                <input
+                  type="date"
+                  value={de}
+                  onChange={(e) => setDe(e.target.value)}
+                  className="mt-1 min-h-12 w-full rounded-xl border-2 border-border bg-background px-3 text-base font-normal"
+                />
+              </label>
+              <label className="flex-1 text-sm font-bold">
+                Até
+                <input
+                  type="date"
+                  value={ate}
+                  onChange={(e) => setAte(e.target.value)}
+                  className="mt-1 min-h-12 w-full rounded-xl border-2 border-border bg-background px-3 text-base font-normal"
+                />
+              </label>
+            </div>
+            {periodo && (
+              <p className="text-base font-bold">
+                {periodo.ciclo.rotulo} · {periodo.diasTrabalhados} dia(s) trabalhado(s) ·{" "}
+                {formatDuration(periodo.totalSegundos)}
+              </p>
+            )}
+          </section>
+
           <AcoesDoCiclo
             fechado
             rotulo={periodLabel}
@@ -714,3 +759,6 @@ function FixDialog({ session, onClose }: { session: Session | null; onClose: () 
     </Dialog>
   );
 }
+
+/** "2026-11-20" -> "20/11/2026". */
+const brDoDia = (dia: string): string => dia.split("-").reverse().join("/");
