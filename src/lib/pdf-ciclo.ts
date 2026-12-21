@@ -10,6 +10,7 @@ import {
   type DiaDoCiclo,
 } from "./ciclo";
 import { fmtTime, formatDuration, sessionSeconds } from "./hours";
+import { aplicarCorrecoes, correcaoDe } from "./correcoes";
 
 export type DadosPdf = {
   ciclo: Ciclo;
@@ -35,6 +36,9 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
+  // Saídas corrigidas pelo titular: valem neste documento, não no banco.
+  const { dias, aplicadas } = aplicarCorrecoes(d.dias);
+  const totalSegundos = dias.reduce((acc, dia) => acc + dia.segundos, 0);
   const M = 14;
   const W = 210;
   const R = W - M;
@@ -117,7 +121,7 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   y += 8;
 
   const h = 6.6;
-  const comTrabalho = d.dias.filter((dia) => dia.sessoes.length > 0);
+  const comTrabalho = dias.filter((dia) => dia.sessoes.length > 0);
 
   // Pagina nova repete a faixa, para nao parecer folha solta.
   const novaPagina = () => {
@@ -148,7 +152,17 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8.5);
       doc.text(fmtTime(s.started_at), colEntrada, yy);
-      doc.text(s.ended_at ? fmtTime(s.ended_at) : "em aberto", colSaida, yy);
+      const corr = correcaoDe(s);
+      const saidaTxt = s.ended_at ? fmtTime(s.ended_at) : "em aberto";
+      doc.text(saidaTxt, colSaida, yy);
+      if (corr) {
+        // Marca a saída corrigida: o asterisco aponta para a nota do fim.
+        doc.setTextColor(...AZUL);
+        doc.setFont("helvetica", "bold");
+        doc.text("*", colSaida + doc.getTextWidth(saidaTxt) + 0.6, yy - 1);
+        doc.setTextColor(0, 0, 0);
+        doc.setFont("helvetica", "normal");
+      }
       if (i === 0) {
         doc.setFont("helvetica", "bold");
         doc.text(`${String(dia.dia).padStart(2, "0")}/${String(dia.mes).padStart(2, "0")}`, colDia, yy);
@@ -189,7 +203,7 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   doc.setFontSize(9);
   doc.text(`TOTAL DO CICLO — ${d.diasTrabalhados} dia(s) trabalhado(s)`, colDia, y + 7);
   doc.setFontSize(12);
-  doc.text(formatDuration(d.totalSegundos), colTotal, y + 7.4, { align: "right" });
+  doc.text(formatDuration(totalSegundos), colTotal, y + 7.4, { align: "right" });
   y += 17;
 
   // Observações: horários que não vieram de um toque.
@@ -224,6 +238,42 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
       y += 4.2;
     }
     y += 2;
+  }
+
+  // Correções informadas pelo titular: o original continua no banco, a correção
+  // aparece aqui, com o horário marcado ao lado do corrigido.
+  if (aplicadas.length > 0) {
+    if (y > 226) novaPagina();
+    const altura = 12 + aplicadas.length * 4.6;
+    doc.setFillColor(...AZUL_CLARO);
+    doc.setDrawColor(...AZUL);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(M, y, R - M, altura, 2, 2, "FD");
+    doc.setTextColor(...AZUL);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.text("CORREÇÕES INFORMADAS PELO TITULAR", M + 3, y + 5.5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(0, 0, 0);
+    let cy = y + 10;
+    for (const c of aplicadas) {
+      const [ano, mes, dia] = c.data.split("-");
+      doc.text(
+        `• ${dia}/${mes}/${ano}: saída marcada às ${c.saidaMarcada}, corrigida para ${c.saidaCorrigida}.`,
+        M + 3,
+        cy,
+      );
+      cy += 4.2;
+    }
+    doc.setTextColor(...CINZA);
+    doc.setFontSize(7);
+    doc.text(
+      "As horas do dia e o total acima já usam o horário corrigido. O banco guarda o horário marcado.",
+      M + 3,
+      cy + 0.4,
+    );
+    y += altura + 6;
   }
 
   // Nota de finalidade: explica o documento para quem recebe o PDF.
