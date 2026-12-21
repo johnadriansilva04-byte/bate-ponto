@@ -622,7 +622,7 @@ function FixDialog({ session, onClose }: { session: Session | null; onClose: () 
       if (err) throw new Error(err);
     },
     onSuccess: () => {
-      toast.success("Saída registrada! As horas entraram na soma.");
+      toast.success(fechada ? "Correção salva. O lacre do dia foi refeito." : "Saída registrada! As horas entraram na soma.");
       qc.invalidateQueries();
       setReason("");
       onClose();
