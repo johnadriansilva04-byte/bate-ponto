@@ -187,6 +187,17 @@ function History() {
             </section>
           )}
 
+          <AcoesDoCiclo
+            fechado={fechado}
+            rotulo={`Ciclo ${ciclo.rotulo}`}
+            enviando={enviando}
+            onEnviar={enviar}
+            onImprimir={() => window.print()}
+            onTudo={() => setScope("tudo")}
+            valorHora={valorHora}
+            totalSegundos={resumo.totalSegundos}
+          />
+
           {resumo.entradas === 0 ? (
             <section className="rounded-3xl bg-card p-8 text-center shadow-soft">
               <CalendarX className="mx-auto h-12 w-12 text-muted-foreground" />
@@ -198,17 +209,6 @@ function History() {
           ) : (
             <TabelaDoCiclo dias={resumo.dias} totalSegundos={resumo.totalSegundos} />
           )}
-
-          <AcoesDoCiclo
-            fechado={fechado}
-            rotulo={`Ciclo ${ciclo.rotulo}`}
-            enviando={enviando}
-            onEnviar={enviar}
-            onImprimir={() => window.print()}
-            onTudo={() => setScope("tudo")}
-            valorHora={valorHora}
-            totalSegundos={resumo.totalSegundos}
-          />
 
           <ProvaIntegridade />
         </>
