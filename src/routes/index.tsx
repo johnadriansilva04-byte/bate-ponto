@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CalendarDays, CheckCircle2, Loader2, WifiOff } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { cicloEmFoco, podeEmitir } from "@/lib/ciclo";
+import { BotaoEnviarCiclo } from "@/components/BotaoEnviarCiclo";
+import { CONTATO_MARISE } from "@/lib/ciclo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -296,23 +297,16 @@ function Punch() {
       {/* Cumprimento pelo nome, com a data logo abaixo. */}
       <div>
         <p
-          className="font-display text-3xl font-extrabold text-primary sm:text-4xl"
+          className="font-display text-2xl font-extrabold text-primary sm:text-3xl"
           suppressHydrationWarning
         >
           {cumprimento(nome, tzParts(now).hh)}
         </p>
-        <p className="mt-1 text-xl capitalize text-muted-foreground">{dateFmt.format(now)}</p>
+        <p className="mt-1 text-lg capitalize text-muted-foreground">{dateFmt.format(now)}</p>
       </div>
 
-      {/* Do dia 21 em diante o ciclo fechou: lembrete para mandar o PDF. */}
-      {podeEmitir(now) && (
-        <a
-          href="/historico"
-          className="w-full rounded-2xl border-2 border-primary bg-card px-4 py-3 text-base font-bold text-primary"
-        >
-          Ciclo {cicloEmFoco(now).rotulo} fechou — toque para enviar o histórico em PDF
-        </a>
-      )}
+      {/* Do dia 21 em diante o ciclo fechou: o atalho de envio aparece no canto. */}
+      <BotaoEnviarCiclo contato={CONTATO_MARISE} />
 
       {/* Depois do toque, a confirmacao aparece grande e em verde. */}
       {greet && (

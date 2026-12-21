@@ -35,109 +35,164 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const L = 14;
-  const R = 196;
-  const largura = R - L;
+  const M = 14;
+  const W = 210;
+  const R = W - M;
 
-  let y = 18;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(17);
-  doc.text("FICHA DE PONTO", 105, y, { align: "center" });
+  const emitido = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(d.emitidoEm);
 
-  y += 7;
-  doc.setFontSize(12);
-  doc.setTextColor(...CINZA);
-  doc.text(`Ciclo ${d.ciclo.rotulo}`, 105, y, { align: "center" });
-
-  y += 10;
-  doc.setTextColor(0, 0, 0);
-  doc.setFontSize(10);
-  if (d.nome) doc.text(`Titular: ${d.nome}`, L, y);
-  if (d.cpf) doc.text(`CPF: ${d.cpf}`, R, y, { align: "right" });
-
-  y += 5;
-  if (d.localTrabalho) {
-    doc.setFontSize(9);
-    doc.setTextColor(...CINZA);
-    doc.text(`Local de trabalho: ${d.localTrabalho}`, L, y);
-    y += 4;
-  }
-
-  // Cabecalho da tabela.
-  y += 4;
-  const colDia = L;
-  const colEntrada = L + 78;
-  const colSaida = L + 108;
-  const colTotal = R;
+  // Faixa do topo: identifica o documento antes de qualquer numero.
   doc.setFillColor(...AZUL);
-  doc.rect(L, y, largura, 8, "F");
+  doc.rect(0, 0, W, 28, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
+  doc.setFontSize(15);
+  doc.text("FICHA DE PONTO", M, 13);
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  doc.text("DIA", colDia + 2, y + 5.5);
-  doc.text("ENTRADA", colEntrada, y + 5.5);
-  doc.text("SAÍDA", colSaida, y + 5.5);
-  doc.text("TOTAL DO DIA", colTotal - 2, y + 5.5, { align: "right" });
+  doc.text(`Ciclo ${d.ciclo.rotulo} — do dia 21 do mês anterior ao dia 20 deste mês`, M, 20);
+  doc.setFontSize(7.5);
+  doc.text(`emitido em ${emitido}`, R, 20, { align: "right" });
+
+  // Qualificação: nome e CPF em cima, local embaixo.
+  let y = 37;
+  doc.setTextColor(0, 0, 0);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.text(d.nome || "Titular", M, y);
+  if (d.cpf) {
+    doc.setFont("helvetica", "normal");
+    doc.text(`CPF ${d.cpf}`, R, y, { align: "right" });
+  }
+  y += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...CINZA);
+  if (d.localTrabalho) doc.text(`Local de trabalho: ${d.localTrabalho}`, M, y);
+
+  // Três cartões: dias, horas e valor.
+  y = 51;
+  const vao = 4;
+  const cw = (R - M - vao * 2) / 3;
+  const cartoes: Array<[string, string]> = [
+    ["DIAS TRABALHADOS", String(d.diasTrabalhados)],
+    ["TOTAL NO CICLO", formatDuration(d.totalSegundos)],
+    [
+      d.valorHora !== null ? "A RECEBER" : "VALOR DA HORA",
+      d.valorHora !== null ? brl((d.totalSegundos / 3600) * d.valorHora) : "não informado",
+    ],
+  ];
+  cartoes.forEach(([rotulo, valor], i) => {
+    const x = M + i * (cw + vao);
+    doc.setFillColor(...AZUL_CLARO);
+    doc.roundedRect(x, y, cw, 16, 2, 2, "F");
+    doc.setTextColor(...CINZA);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.5);
+    doc.text(rotulo, x + 3, y + 5.5);
+    doc.setTextColor(...AZUL);
+    doc.setFontSize(12);
+    doc.text(valor, x + 3, y + 12);
+  });
+
+  // Tabela.
+  y = 76;
+  const colDia = M + 3;
+  const colEntrada = M + 58;
+  const colSaida = M + 88;
+  const colTotal = R - 3;
+  doc.setFillColor(...AZUL);
+  doc.roundedRect(M, y, R - M, 8, 1.5, 1.5, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7);
+  doc.text("DIA", colDia, y + 5.2);
+  doc.text("ENTRADA", colEntrada, y + 5.2);
+  doc.text("SAÍDA", colSaida, y + 5.2);
+  doc.text("HORAS DO DIA", colTotal, y + 5.2, { align: "right" });
   y += 8;
 
-  const alturaLinha = 7;
+  const h = 6.6;
   const comTrabalho = d.dias.filter((dia) => dia.sessoes.length > 0);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(0, 0, 0);
 
-  const quebraSePreciso = () => {
-    if (y + alturaLinha * 2 < 250) return;
+  // Pagina nova repete a faixa, para nao parecer folha solta.
+  const novaPagina = () => {
     doc.addPage();
-    y = 20;
-  };
-
-  for (const dia of comTrabalho) {
-    const linhas = dia.sessoes.length;
-    quebraSePreciso();
-    // Amarelo: as horas do dia, como o usuario pediu.
-    doc.setFillColor(...AMARELO);
-    doc.rect(L, y, largura, alturaLinha * linhas, "F");
-
+    doc.setFillColor(...AZUL);
+    doc.rect(0, 0, W, 14, "F");
+    doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
-    doc.text(`${String(dia.dia).padStart(2, "0")}/${String(dia.mes).padStart(2, "0")} ${dia.dow}`, colDia + 2, y + 5);
+    doc.text("FICHA DE PONTO", M, 9);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.text(`Ciclo ${d.ciclo.rotulo} · continuação`, R, 9, { align: "right" });
+    y = 24;
+  };
 
+  comTrabalho.forEach((dia, idx) => {
+    const linhas = dia.sessoes.length;
+    if (y + h * linhas > 258) novaPagina();
+    // Listra alternada, para o olho não pular de linha.
+    if (idx % 2 === 0) {
+      doc.setFillColor(255, 253, 240);
+      doc.rect(M, y, R - M, h * linhas, "F");
+    }
     dia.sessoes.forEach((s, i) => {
-      const yy = y + 5 + i * alturaLinha;
+      const yy = y + 4.4 + i * h;
+      doc.setTextColor(0, 0, 0);
       doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
       doc.text(fmtTime(s.started_at), colEntrada, yy);
       doc.text(s.ended_at ? fmtTime(s.ended_at) : "em aberto", colSaida, yy);
-      if (i === linhas - 1) {
+      if (i === 0) {
         doc.setFont("helvetica", "bold");
+        doc.text(`${String(dia.dia).padStart(2, "0")}/${String(dia.mes).padStart(2, "0")}`, colDia, yy);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(...CINZA);
+        doc.text(dia.dow, colDia + 12, yy);
+        // Amarelo: as horas do dia, como pedido.
+        doc.setFillColor(...AMARELO);
+        doc.roundedRect(colTotal - 27, yy - 4, 27, 5.6, 1, 1, "F");
+        doc.setTextColor(0, 0, 0);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
         doc.text(formatDuration(dia.segundos), colTotal - 2, yy, { align: "right" });
       }
     });
-
-    y += alturaLinha * linhas;
+    y += h * linhas;
     doc.setDrawColor(...LINHA);
-    doc.line(L, y, R, y);
+    doc.setLineWidth(0.15);
+    doc.line(M, y, R, y);
+  });
+
+  if (comTrabalho.length === 0) {
+    doc.setTextColor(...CINZA);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(9);
+    doc.text("Nenhum dia trabalhado neste ciclo.", M + 3, y + 8);
+    y += 16;
   }
 
-  // Total do ciclo em azul, como o usuario pediu.
-  quebraSePreciso();
-  doc.setFillColor(...AZUL_CLARO);
-  doc.rect(L, y, largura, 10, "F");
-  doc.setTextColor(...AZUL);
+  // Total em azul, como pedido.
+  if (y + 16 > 268) novaPagina();
+  y += 2;
+  doc.setFillColor(...AZUL);
+  doc.roundedRect(M, y, R - M, 11, 1.5, 1.5, "F");
+  doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.text(`TOTAL DO CICLO — ${d.diasTrabalhados} dia(s) trabalhado(s)`, colDia + 2, y + 6.5);
-  doc.text(formatDuration(d.totalSegundos), colTotal - 2, y + 6.5, { align: "right" });
-  y += 16;
-
-  doc.setTextColor(0, 0, 0);
   doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  if (d.valorHora !== null) {
-    doc.text(`Valor da hora: ${brl(d.valorHora)} — a receber: ${brl((d.totalSegundos / 3600) * d.valorHora)}`, L, y);
-    y += 5;
-  }
+  doc.text(`TOTAL DO CICLO — ${d.diasTrabalhados} dia(s) trabalhado(s)`, colDia, y + 7);
+  doc.setFontSize(12);
+  doc.text(formatDuration(d.totalSegundos), colTotal, y + 7.4, { align: "right" });
+  y += 17;
 
-  // Observacoes: horarios que nao vieram de um toque.
+  // Observações: horários que não vieram de um toque.
   const automaticos = comTrabalho.flatMap((dia) =>
     dia.sessoes
       .filter((s) => s.start_geo_status === "entrada_automatica" || s.end_geo_status?.includes("automatic"))
@@ -150,57 +205,88 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
       }),
   );
   if (automaticos.length > 0) {
+    if (y > 240) novaPagina();
+    doc.setTextColor(0, 0, 0);
     doc.setFont("helvetica", "bold");
-    doc.text("Observações", L, y);
-    y += 5;
+    doc.setFontSize(8);
+    doc.text("OBSERVAÇÕES", M, y);
+    y += 4.5;
     doc.setFont("helvetica", "normal");
-    for (const t of automaticos.slice(0, 12)) {
-      quebraSePreciso();
-      doc.text(`• ${t}`, L + 2, y);
-      y += 4.5;
+    doc.setFontSize(8);
+    for (const t of automaticos.slice(0, 14)) {
+      if (y > 275) novaPagina();
+      doc.setTextColor(...CINZA);
+      doc.text(`• ${t}`, M + 2, y);
+      y += 4.2;
     }
-    if (automaticos.length > 12) {
-      doc.text(`• e mais ${automaticos.length - 12} registro(s) automático(s).`, L + 2, y);
-      y += 4.5;
+    if (automaticos.length > 14) {
+      doc.text(`• e mais ${automaticos.length - 14} registro(s) automático(s).`, M + 2, y);
+      y += 4.2;
     }
-    y += 3;
+    y += 2;
   }
 
-  // Assinaturas.
-  if (y > 235) {
-    doc.addPage();
-    y = 30;
-  } else {
-    y = Math.max(y + 18, 245);
-  }
-  doc.setDrawColor(0, 0, 0);
-  doc.line(L, y, L + 80, y);
-  doc.line(R - 80, y, R, y);
-  doc.setFontSize(8);
+  // Nota de finalidade: explica o documento para quem recebe o PDF.
+  if (y + 26 > 268) novaPagina();
+  y += 6;
+  doc.setFillColor(250, 250, 250);
+  doc.setDrawColor(...LINHA);
+  doc.setLineWidth(0.2);
+  doc.roundedRect(M, y, R - M, 22, 2, 2, "FD");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(0, 0, 0);
+  doc.text("O QUE É ESTE DOCUMENTO", M + 3, y + 5.5);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
   doc.setTextColor(...CINZA);
-  doc.text(d.nome || "Titular", L + 40, y + 5, { align: "center" });
-  doc.text("Testemunha / empregador", R - 40, y + 5, { align: "center" });
+  doc.text(
+    "Jornada registrada pelo aplicativo Meu Ponto, com hora de entrada e de saída em cada dia.",
+    M + 3,
+    y + 10.5,
+  );
+  doc.text(
+    "Cada registro tem lacre SHA-256 no banco de dados; qualquer alteração posterior muda o código.",
+    M + 3,
+    y + 14.5,
+  );
+  doc.text(
+    "Horários marcados como automáticos vieram do GPS do celular, sem toque no botão.",
+    M + 3,
+    y + 18.5,
+  );
+  y += 30;
 
-  const emitido = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(d.emitidoEm);
+  // Assinaturas no pé da última página.
+  if (y > 250) novaPagina();
+  else y = Math.max(y, 254);
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.25);
+  doc.line(M, y, M + 78, y);
+  doc.line(R - 78, y, R, y);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...CINZA);
+  doc.text(d.nome || "Titular", M + 39, y + 4.5, { align: "center" });
+  doc.text("Testemunha / empregador", R - 39, y + 4.5, { align: "center" });
+
+  // Rodapé em todas as páginas.
   const paginas = doc.getNumberOfPages();
   for (let p = 1; p <= paginas; p++) {
     doc.setPage(p);
-    doc.setFontSize(7.5);
+    doc.setDrawColor(...LINHA);
+    doc.setLineWidth(0.15);
+    doc.line(M, 283, R, 283);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
     doc.setTextColor(...CINZA);
-    doc.text(
-      `Gerado pelo aplicativo Meu Ponto em ${emitido} · página ${p} de ${paginas} · cada linha tem lacre SHA-256 no banco`,
-      105,
-      289,
-      { align: "center" },
-    );
+    doc.text("Meu Ponto · cada linha tem lacre SHA-256 no banco de dados", M, 287);
+    doc.text(`página ${p} de ${paginas}`, R, 287, { align: "right" });
   }
 
   return new Uint8Array(doc.output("arraybuffer"));
 }
+
 
 /** O mesmo PDF como Blob, para baixar ou compartilhar no celular. */
 export async function gerarPdfDoCiclo(d: DadosPdf): Promise<Blob> {

@@ -149,7 +149,7 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    font-size: 19px;
+    font-size: 17px;
     /* Tells the browser to render native controls (selects, dialogs) dark. */
     color-scheme: dark;
   }
@@ -157,10 +157,10 @@
 
 @utility btn-giant {
   width: 100%;
-  min-height: 9rem;
+  min-height: 8rem;
   border-radius: 1.75rem;
   font-family: var(--font-display);
-  font-size: 2rem;
+  font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   transition: transform 0.08s, box-shadow 0.08s;

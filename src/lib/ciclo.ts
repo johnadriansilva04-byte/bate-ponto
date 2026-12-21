@@ -160,10 +160,17 @@ export type Contato = {
  * Quem recebe o PDF do ciclo todo dia 21. Sao duas pessoas: o titular e a
  * colega que trabalha com ele e encaminha o documento.
  */
-export const CONTATOS: Contato[] = [
-  { nome: "Pai", numero: "5548998315910" },
-  { nome: "Colega", numero: "554899586946" },
-];
+export const CONTATO_PAI: Contato = { nome: "Pai", numero: "5548998315910" };
+/** Numero informado tem 10 digitos: falta o nono. Enquanto faltar, o envio a
+ *  ela fica bloqueado na tela (telefoneValido) em vez de ir para o numero errado. */
+export const CONTATO_MARISE: Contato = { nome: "Marise", numero: "554899586946" };
+
+export const CONTATOS: Contato[] = [CONTATO_PAI, CONTATO_MARISE];
+
+/** Celular brasileiro no formato do WhatsApp: 55 + DDD + 9 + 8 digitos. */
+export function telefoneValido(numero: string): boolean {
+  return /^55\d{2}9\d{8}$/.test(numero);
+}
 
 /** Texto que acompanha o PDF no envio. */
 export function mensagemDoCiclo(c: Ciclo): string {

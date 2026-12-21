@@ -8,7 +8,10 @@ import {
   mensagemDoCiclo,
   podeEmitir,
   resumoDoCiclo,
+  telefoneValido,
   telefoneVisivel,
+  CONTATO_MARISE,
+  CONTATO_PAI,
 } from "./ciclo";
 import type { Session } from "./hours";
 
@@ -121,5 +124,21 @@ describe("contatos e mensagem", () => {
   it("mostra o telefone quebrado em DDD", () => {
     expect(telefoneVisivel("5548998315910")).toBe("(48) 99831-5910");
     expect(telefoneVisivel("554899586946")).toBe("(48) 9958-6946");
+  });
+});
+
+describe("telefone", () => {
+  it("aceita celular com 9 digitos e recusa o resto", () => {
+    expect(telefoneValido("5548998315910")).toBe(true);
+    expect(telefoneValido("554899586946")).toBe(false);
+    expect(telefoneValido("48998315910")).toBe(false);
+    expect(telefoneValido("")).toBe(false);
+  });
+
+  // Canario: o numero da Marise veio com 10 digitos. Quando o certo chegar,
+  // troque o esperado para true — o envio a ela esta bloqueado na tela.
+  it("estado dos contatos cadastrados", () => {
+    expect(telefoneValido(CONTATO_PAI.numero)).toBe(true);
+    expect(telefoneValido(CONTATO_MARISE.numero)).toBe(false);
   });
 });

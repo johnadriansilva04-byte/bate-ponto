@@ -19,7 +19,7 @@ import {
 import { STATUS_ENTRADA_AUTO, observacaoSaidaAutomatica } from "@/lib/ponto-auto";
 import {
   CONTATOS, cicloAnterior, cicloEmFoco, cicloSeguinte, intervaloDoCiclo, podeEmitir, resumoDoCiclo,
-  telefoneVisivel, type Contato,
+  telefoneValido, telefoneVisivel, type Contato,
 } from "@/lib/ciclo";
 import { compartilharPdf, gerarPdfDoCiclo } from "@/lib/pdf-ciclo";
 
@@ -316,8 +316,8 @@ function ResumoCicloCard({
         </button>
       </div>
       <p className="mt-4 text-xl font-bold text-muted-foreground">Total trabalhado</p>
-      <p className="font-display text-5xl font-extrabold text-primary">{formatDuration(totalSegundos)}</p>
-      <dl className="mt-4 space-y-3 border-t pt-4 text-lg">
+      <p className="font-display text-4xl font-extrabold text-primary">{formatDuration(totalSegundos)}</p>
+      <dl className="mt-4 space-y-2 border-t pt-3 text-base">
         <div className="flex justify-between">
           <dt>Dias com trabalho</dt>
           <dd className="font-bold">{diasTrabalhados}</dd>
@@ -328,8 +328,8 @@ function ResumoCicloCard({
         </div>
       </dl>
       <label className="mt-6 block">
-        <span className="mb-1 block text-lg font-bold">Quanto você ganha por hora? (opcional)</span>
-        <span className="mb-2 block text-base text-muted-foreground">
+        <span className="mb-1 block text-base font-bold">Quanto você ganha por hora? (opcional)</span>
+        <span className="mb-2 block text-sm text-muted-foreground">
           Preencha só se quiser ver o valor a receber. Pode deixar vazio.
         </span>
         <div className="flex items-center gap-2 rounded-2xl border-2 border-input bg-background px-4 focus-within:border-primary">
@@ -337,7 +337,7 @@ function ResumoCicloCard({
           <input
             inputMode="decimal"
             placeholder="0,00"
-            className="w-full bg-transparent py-4 text-xl outline-none"
+            className="w-full bg-transparent py-3 text-lg outline-none"
             value={text}
             onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, ""))}
             onBlur={() => save.mutate()}
@@ -346,8 +346,8 @@ function ResumoCicloCard({
       </label>
       {valid !== null && (
         <div className="mt-4 flex items-center justify-between rounded-2xl bg-accent p-4">
-          <span className="text-lg font-bold text-accent-foreground">Valor a receber</span>
-          <span className="font-display text-3xl font-extrabold text-accent-foreground">
+          <span className="text-base font-bold text-accent-foreground">Valor a receber</span>
+          <span className="font-display text-2xl font-extrabold text-accent-foreground">
             {formatBRL(earningsCents(totalSegundos, valid))}
           </span>
         </div>
@@ -367,8 +367,8 @@ function TabelaDoCiclo({
   const comTrabalho = dias.filter((d) => d.sessoes.length > 0);
   return (
     <section className="overflow-hidden rounded-3xl bg-card shadow-soft">
-      <table className="w-full text-left text-base tabular-nums">
-        <thead className="bg-secondary text-sm uppercase text-muted-foreground">
+      <table className="w-full text-left text-sm tabular-nums">
+        <thead className="bg-secondary text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
             <th className="px-3 py-2">Dia</th>
             <th className="px-2 py-2">Entrada</th>
@@ -391,20 +391,20 @@ function TabelaDoCiclo({
                         </div>
                       </td>
                     )}
-                    <td className="px-2 py-3">
+                    <td className="px-2 py-2.5">
                       {fmtTime(s.started_at)}
                       {s.start_geo_status === STATUS_ENTRADA_AUTO && (
                         <div className="text-xs text-muted-foreground">entrada automática</div>
                       )}
                     </td>
-                    <td className="px-2 py-3">
+                    <td className="px-2 py-2.5">
                       {s.ended_at ? fmtTime(s.ended_at) : <span className="font-bold text-destructive">em aberto</span>}
                       {observacaoSaidaAutomatica(s.end_geo_status) && (
                         <div className="text-xs text-muted-foreground">fechada automaticamente</div>
                       )}
                     </td>
                     {i === 0 && (
-                      <td rowSpan={linhas} className="px-3 py-3 text-right align-top">
+                      <td rowSpan={linhas} className="px-3 py-2.5 text-right align-top">
                         <span className="inline-block rounded-lg bg-accent px-2 py-1 font-bold text-accent-foreground">
                           {formatDuration(d.segundos)}
                         </span>
@@ -418,10 +418,10 @@ function TabelaDoCiclo({
         </tbody>
         <tfoot>
           <tr className="bg-primary text-primary-foreground">
-            <td colSpan={3} className="px-3 py-4 text-lg font-bold uppercase">
+            <td colSpan={3} className="px-3 py-3 text-sm font-bold uppercase tracking-wide">
               Total do ciclo
             </td>
-            <td className="px-3 py-4 text-right font-display text-2xl font-extrabold">
+            <td className="px-3 py-3 text-right font-display text-xl font-extrabold">
               {formatDuration(totalSegundos)}
             </td>
           </tr>
@@ -455,10 +455,10 @@ function AcoesDoCiclo({
 }) {
   return (
     <section className="no-print space-y-4 rounded-3xl border-2 border-primary bg-card p-5 shadow-soft">
-      <h2 className="flex items-center gap-2 font-display text-xl font-extrabold text-primary">
+      <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-primary">
         <ShieldCheck className="h-6 w-6" /> HISTÓRICO DO CICLO
       </h2>
-      <p className="text-base text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {rotulo} · {formatDuration(totalSegundos)}
         {valorHora !== null ? ` · ${formatBRL(earningsCents(totalSegundos, valorHora))}` : ""}
       </p>
@@ -469,14 +469,14 @@ function AcoesDoCiclo({
         <div key={c.numero} className="space-y-1">
           <button
             onClick={() => onEnviar(c)}
-            disabled={!fechado || enviando !== null}
-            className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-primary px-4 text-lg font-extrabold text-primary-foreground disabled:opacity-50"
+            disabled={!fechado || enviando !== null || !telefoneValido(c.numero)}
+            className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-primary px-4 text-base font-extrabold text-primary-foreground disabled:opacity-50"
           >
             <Share2 className="h-6 w-6" />
             {enviando === c.nome ? "GERANDO O PDF…" : `ENVIAR PARA ${c.nome.toUpperCase()}`}
           </button>
           <p className="text-center text-sm text-muted-foreground">
-            WhatsApp {telefoneVisivel(c.numero)} ·{" "}
+            {telefoneValido(c.numero) ? "WhatsApp" : "Número incompleto:"} {telefoneVisivel(c.numero)} ·{" "}
             <a className="font-bold text-primary underline" href={`https://wa.me/${c.numero}`}>
               abrir a conversa
             </a>
@@ -491,7 +491,7 @@ function AcoesDoCiclo({
 
       <button
         onClick={onImprimir}
-        className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-secondary px-4 text-lg font-bold text-secondary-foreground"
+        className="flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-secondary px-4 text-base font-bold text-secondary-foreground"
       >
         <Printer className="h-6 w-6" /> IMPRIMIR FICHA / GERAR PDF
       </button>
@@ -538,16 +538,16 @@ function FullPeriod({
       <section className="rounded-3xl border-2 border-primary bg-card p-6 shadow-soft">
         <h2 className="font-display text-2xl font-extrabold text-primary">TODO O PERÍODO</h2>
         <p className="mt-4 text-xl font-bold text-muted-foreground">Total trabalhado</p>
-        <p className="font-display text-5xl font-extrabold text-primary">{formatDuration(total)}</p>
-        <dl className="mt-4 space-y-3 border-t pt-4 text-lg">
+        <p className="font-display text-4xl font-extrabold text-primary">{formatDuration(total)}</p>
+        <dl className="mt-4 space-y-2 border-t pt-3 text-base">
           <div className="flex justify-between"><dt>Dias com trabalho</dt><dd className="font-bold">{dias}</dd></div>
           <div className="flex justify-between"><dt>Entradas registradas</dt><dd className="font-bold">{sessions.length}</dd></div>
         </dl>
       </section>
 
       <section className="overflow-hidden rounded-3xl bg-card shadow-soft">
-        <table className="w-full text-left text-base tabular-nums">
-          <thead className="bg-secondary text-sm uppercase text-muted-foreground">
+        <table className="w-full text-left text-sm tabular-nums">
+          <thead className="bg-secondary text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-3 py-2">Dia</th>
               <th className="px-2 py-2">Entrada</th>
@@ -562,13 +562,13 @@ function FullPeriod({
             {sessions.map((s) => (
               <tr key={s.id} className="border-b last:border-0">
                 <td className="px-3 py-3 font-bold">{fmtDate(s.started_at)}</td>
-                <td className="px-2 py-3">
+                <td className="px-2 py-2.5">
                   {fmtTime(s.started_at)}
                   {s.start_geo_status === STATUS_ENTRADA_AUTO && (
                     <div className="text-xs text-muted-foreground">entrada automática</div>
                   )}
                 </td>
-                <td className="px-2 py-3">
+                <td className="px-2 py-2.5">
                   {s.ended_at ? fmtTime(s.ended_at) : <span className="font-bold text-destructive">em aberto</span>}
                   {observacaoSaidaAutomatica(s.end_geo_status) && (
                     <div className="text-xs text-muted-foreground">fechada automaticamente</div>
