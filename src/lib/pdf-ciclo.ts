@@ -5,7 +5,9 @@
 // anexado no WhatsApp em vez de um link que ninguem abre depois.
 import {
   arquivoDoCiclo,
+  CONTATOS,
   mensagemDoCiclo,
+  telefoneVisivel,
   type Ciclo,
   type DiaDoCiclo,
 } from "./ciclo";
@@ -306,6 +308,36 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
     y + 18.5,
   );
   y += 30;
+
+  // Local de trabalho e para quem este documento vai: quem recebe o PDF
+  // precisa saber onde a jornada aconteceu e para quem pode confirmar.
+  if (y + 34 > 268) novaPagina();
+  y += 4;
+  doc.setFillColor(250, 250, 250);
+  doc.setDrawColor(...LINHA);
+  doc.setLineWidth(0.2);
+  doc.roundedRect(M, y, R - M, 30, 2, 2, "FD");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(0, 0, 0);
+  doc.text("LOCAL DE TRABALHO", M + 3, y + 5.5);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...CINZA);
+  doc.text(d.localTrabalho || "não cadastrado no aplicativo", M + 3, y + 10);
+
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(0, 0, 0);
+  doc.text("CONTATOS PARA ENVIO DESTE DOCUMENTO", M + 3, y + 16.5);
+  doc.setFont("helvetica", "normal");
+  let ly = y + 21;
+  for (const c of CONTATOS) {
+    doc.setTextColor(0, 0, 0);
+    doc.text(`WhatsApp de ${c.nome} — ${telefoneVisivel(c.numero)}`, M + 3, ly);
+    ly += 4.2;
+  }
+  doc.setTextColor(...CINZA);
+  doc.setFontSize(7);
+  doc.text("Os dois envios saem do WhatsApp do titular.", M + 3, y + 27.4);
 
   // Assinaturas no pé da última página.
   if (y > 250) novaPagina();
