@@ -3,13 +3,13 @@
 // registros e a ficha de ponto.
 export const BUILD = {
   /** DD/MM/AAAA HH:mm no fuso de Sao Paulo. */
-  modificadoEm: "21/12/2026 10:55",
-  versao: "1.1.0",
+  modificadoEm: "21/12/2026 14:20",
+  versao: "1.2.0",
   /**
    * O que mudou nesta versao, em uma frase. Fica tambem gravado no banco
    * (integrity_anchors, marco 6) e aparece na tela de conferencia.
    */
-  nota: "Corrige o registro de 24h16min de 11/12/2026 (FINALIZAR esquecido): a sessão agora fecha sozinha às 06:00 do dia seguinte, o celular abre e fecha a sessão sozinho na chegada e na saída do local (GPS), e o histórico só abre em aparelho liberado.",
+  nota: "Histórico em ciclo de 21 a 20 (dia 20 fecha, dia 21 abre o ciclo novo), com as horas de cada dia em amarelo e o total em azul; do dia 21 o botão ENVIAR HISTÓRICO gera o PDF do ciclo e abre o WhatsApp. Mantém o fechamento automático às 06:00 e o ponto pelo GPS.",
 } as const;
 
 export const buildLabel = `Versão Exclusiva — Última Modificação: ${BUILD.modificadoEm}`;

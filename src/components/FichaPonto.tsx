@@ -111,7 +111,7 @@ export function FichaPonto({ sessions, periodo, valorHora, totalSeconds, diasTra
             const l = linha(s);
             return (
               <Fragment key={s.id}>
-                <tr>
+                <tr className="ficha-dia">
                   <td>{l.data}</td>
                   <td>{l.entrada}</td>
                   <td>{l.saida}</td>
@@ -154,11 +154,12 @@ export function FichaPonto({ sessions, periodo, valorHora, totalSeconds, diasTra
       </table>
 
       <section className="ficha-totais">
+        <div className="ficha-total">
+          <span>Total de horas do ciclo</span>
+          <strong>{formatDuration(totalSeconds)}</strong>
+        </div>
         <p>
           <strong>Dias trabalhados:</strong> {diasTrabalhados}
-        </p>
-        <p>
-          <strong>Total de horas:</strong> {formatDuration(totalSeconds)}
         </p>
         <p>
           <strong>Valor da hora:</strong> {valorHora !== null ? formatBRL(Math.round(valorHora * 100)) : "não informado"}

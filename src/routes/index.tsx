@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CalendarDays, CheckCircle2, Loader2, WifiOff } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { cicloEmFoco, podeEmitir } from "@/lib/ciclo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -302,6 +303,16 @@ function Punch() {
         </p>
         <p className="mt-1 text-xl capitalize text-muted-foreground">{dateFmt.format(now)}</p>
       </div>
+
+      {/* Do dia 21 em diante o ciclo fechou: lembrete para mandar o PDF. */}
+      {podeEmitir(now) && (
+        <a
+          href="/historico"
+          className="w-full rounded-2xl border-2 border-primary bg-card px-4 py-3 text-base font-bold text-primary"
+        >
+          Ciclo {cicloEmFoco(now).rotulo} fechou — toque para enviar o histórico em PDF
+        </a>
+      )}
 
       {/* Depois do toque, a confirmacao aparece grande e em verde. */}
       {greet && (

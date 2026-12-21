@@ -228,6 +228,20 @@
   .ficha-foot { margin-top: 6mm; font-size: 7.5pt; text-align: right; }
 
   /* Nunca corta uma linha da tabela entre duas folhas. */
+  /* Cor de proposito: amarelo nas horas de cada dia, azul no total. Exige
+     print-color-adjust, senao o navegador imprime tudo branco. */
+  .ficha, .ficha * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .ficha-dia td { background: #fdf3c4; }
+  .ficha-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    background: #1d4ed8;
+    color: #fff;
+    padding: 2.5mm 3mm;
+    margin: 0 0 3mm;
+    font-size: 12pt;
+  }
   .ficha-tab tr { break-inside: avoid; page-break-inside: avoid; }
   .ficha-tab thead { display: table-header-group; }
 }
