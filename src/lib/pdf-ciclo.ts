@@ -12,6 +12,7 @@ import {
   type DiaDoCiclo,
 } from "./ciclo";
 import { fmtTime, formatDuration, sessionSeconds } from "./hours";
+import { diaSuspeito, sessaoSuspeita } from "./conferir";
 
 export type DadosPdf = {
   ciclo: Ciclo;
@@ -23,6 +24,10 @@ export type DadosPdf = {
   localTrabalho: string | null;
   valorHora: number | null;
   emitidoEm: Date;
+  /** Texto do cabeçalho quando não é um ciclo fechado. */
+  subtitulo?: string;
+  /** "TOTAL DO CICLO" por padrão; o período inteiro usa outro rótulo. */
+  rotuloTotal?: string;
 };
 
 const AMARELO: [number, number, number] = [253, 230, 138];
@@ -30,6 +35,8 @@ const AZUL: [number, number, number] = [29, 78, 216];
 const AZUL_CLARO: [number, number, number] = [219, 234, 254];
 const CINZA: [number, number, number] = [90, 90, 90];
 const LINHA: [number, number, number] = [210, 210, 210];
+const VERMELHO: [number, number, number] = [185, 28, 28];
+const VERMELHO_CLARO: [number, number, number] = [254, 226, 226];
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -56,7 +63,7 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   doc.text("FICHA DE PONTO", M, 13);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  doc.text(`Ciclo ${d.ciclo.rotulo} — do dia 21 do mês anterior ao dia 20 deste mês`, M, 20);
+  doc.text(d.subtitulo ?? `Ciclo ${d.ciclo.rotulo} — do dia 21 do mês anterior ao dia 20 deste mês`, M, 20);
   doc.setFontSize(7.5);
   doc.text(`emitido em ${emitido}`, R, 20, { align: "right" });
 
@@ -132,7 +139,7 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
     doc.text("FICHA DE PONTO", M, 9);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
-    doc.text(`Ciclo ${d.ciclo.rotulo} · continuação`, R, 9, { align: "right" });
+    doc.text(`${d.rotuloTotal ?? `Ciclo ${d.ciclo.rotulo}`} · continuação`, R, 9, { align: "right" });
     y = 24;
   };
 
@@ -150,7 +157,18 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8.5);
       doc.text(fmtTime(s.started_at), colEntrada, yy);
+      const suspeita = sessaoSuspeita(s);
+      if (suspeita && s.ended_at) doc.setTextColor(...VERMELHO);
       doc.text(s.ended_at ? fmtTime(s.ended_at) : "em aberto", colSaida, yy);
+      if (suspeita && s.ended_at) {
+        // Jornada acima do plausível: quem recebe a ficha vê onde conferir.
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(6);
+        doc.text("CONFERIR", colSaida + 11, yy);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8.5);
+        doc.setTextColor(0, 0, 0);
+      }
       if (i === 0) {
         doc.setFont("helvetica", "bold");
         doc.text(`${String(dia.dia).padStart(2, "0")}/${String(dia.mes).padStart(2, "0")}`, colDia, yy);
@@ -159,9 +177,19 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
         doc.setTextColor(...CINZA);
         doc.text(dia.dow, colDia + 12, yy);
         // Amarelo: as horas do dia, como pedido.
-        doc.setFillColor(...AMARELO);
+        const diaFora = diaSuspeito(dia.segundos);
+        const fundo: [number, number, number] = diaFora ? VERMELHO_CLARO : AMARELO;
+        doc.setFillColor(...fundo);
         doc.roundedRect(colTotal - 27, yy - 4, 27, 5.6, 1, 1, "F");
-        doc.setTextColor(0, 0, 0);
+        if (diaFora) {
+          doc.setTextColor(...VERMELHO);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(6);
+          doc.text("CONFERIR", colTotal - 30, yy, { align: "right" });
+          doc.setFontSize(8.5);
+        }
+        const tinta: [number, number, number] = diaFora ? VERMELHO : [0, 0, 0];
+        doc.setTextColor(...tinta);
         doc.setFont("helvetica", "bold");
         doc.setFontSize(8.5);
         doc.text(formatDuration(dia.segundos), colTotal - 2, yy, { align: "right" });
@@ -189,7 +217,7 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text(`TOTAL DO CICLO — ${d.diasTrabalhados} dia(s) trabalhado(s)`, colDia, y + 7);
+  doc.text(`${d.rotuloTotal ?? "TOTAL DO CICLO"} — ${d.diasTrabalhados} dia(s) trabalhado(s)`, colDia, y + 7);
   doc.setFontSize(12);
   doc.text(formatDuration(d.totalSegundos), colTotal, y + 7.4, { align: "right" });
   y += 17;
@@ -229,12 +257,12 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   }
 
   // Nota de finalidade: explica o documento para quem recebe o PDF.
-  if (y + 26 > 268) novaPagina();
+  if (y + 30 > 268) novaPagina();
   y += 6;
   doc.setFillColor(250, 250, 250);
   doc.setDrawColor(...LINHA);
   doc.setLineWidth(0.2);
-  doc.roundedRect(M, y, R - M, 22, 2, 2, "FD");
+  doc.roundedRect(M, y, R - M, 26, 2, 2, "FD");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(0, 0, 0);
@@ -256,6 +284,12 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
     "Horários marcados como automáticos vieram do GPS do celular, sem toque no botão.",
     M + 3,
     y + 18.5,
+  );
+  doc.setTextColor(...VERMELHO);
+  doc.text(
+    "Saída em vermelho com CONFERIR: jornada acima de 12 horas ou dia acima de 14 — provável toque esquecido.",
+    M + 3,
+    y + 22.5,
   );
   y += 30;
 

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, CalendarX, ChevronLeft, ChevronRight, WifiOff, RefreshCw, Pencil, Printer, ShieldCheck, Share2,
+  AlertTriangle, CalendarX, ChevronLeft, ChevronRight, WifiOff, RefreshCw, Printer, ShieldCheck, Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -20,7 +20,7 @@ import {
 import { diaSuspeito, sessaoSuspeita } from "@/lib/conferir";
 import { STATUS_ENTRADA_AUTO, observacaoSaidaAutomatica } from "@/lib/ponto-auto";
 import {
-  CONTATOS, cicloAnterior, cicloEmFoco, cicloSeguinte, intervaloDoCiclo, podeEmitir, resumoDoCiclo,
+  CONTATOS, cicloAnterior, cicloEmFoco, cicloSeguinte, diaDe, intervaloDoCiclo, podeEmitir, resumoDoCiclo,
   telefoneValido, telefoneVisivel, type Contato,
 } from "@/lib/ciclo";
 import { compartilharPdf, gerarPdfDoCiclo } from "@/lib/pdf-ciclo";
@@ -99,6 +99,43 @@ function History() {
     if (!first || !last) return "todo o período";
     return `${fmtDate(first.started_at)} a ${fmtDate(last.started_at)}`;
   }, [scope, fichaSessions, ciclo]);
+
+  // Período inteiro: todos os registros do aplicativo, do primeiro ao último dia.
+  const periodo = useMemo(() => {
+    const sessoes = allQ.data ?? [];
+    if (sessoes.length === 0) return null;
+    const ordenadas = [...sessoes].sort((a, b) => a.started_at.localeCompare(b.started_at));
+    const inicio = diaDe(ordenadas[0]!.started_at);
+    const fim = diaDe(ordenadas[ordenadas.length - 1]!.started_at);
+    const rotulo = `${fmtDate(ordenadas[0]!.started_at)} a ${fmtDate(ordenadas[ordenadas.length - 1]!.started_at)}`;
+    return resumoDoCiclo(sessoes, { inicio, fim, rotulo });
+  }, [allQ.data]);
+
+  const enviarPeriodo = async (contato: Contato) => {
+    if (!periodo) return;
+    setEnviando(contato.nome);
+    try {
+      const blob = await gerarPdfDoCiclo({
+        ciclo: periodo.ciclo,
+        dias: periodo.dias,
+        totalSegundos: periodo.totalSegundos,
+        diasTrabalhados: periodo.diasTrabalhados,
+        nome: titularQ.data?.nome ?? "",
+        cpf: titularQ.data?.cpf ?? "",
+        localTrabalho: localQ.data?.endereco ?? null,
+        valorHora,
+        emitidoEm: new Date(),
+        subtitulo: `Todos os registros — ${periodo.ciclo.rotulo}`,
+        rotuloTotal: "TOTAL DO PERÍODO",
+      });
+      const r = await compartilharPdf(blob, { ciclo: periodo.ciclo }, contato.nome);
+      toast.success(r === "enviado" ? "PDF pronto. Escolha o WhatsApp e o contato." : "PDF baixado no celular.");
+    } catch {
+      toast.error("Não deu para gerar o PDF agora. Tente de novo.");
+    } finally {
+      setEnviando(null);
+    }
+  };
 
   const enviar = async (contato: Contato) => {
     setEnviando(contato.nome);
@@ -209,7 +246,7 @@ function History() {
               </p>
             </section>
           ) : (
-            <TabelaDoCiclo dias={resumo.dias} totalSegundos={resumo.totalSegundos} onFix={setFixing} />
+            <TabelaDoCiclo dias={resumo.dias} totalSegundos={resumo.totalSegundos} />
           )}
 
           <ProvaIntegridade />
@@ -226,10 +263,9 @@ function History() {
           </button>
           <AcoesDoCiclo
             fechado={false}
-            mostrarEnvio={false}
             rotulo={periodLabel}
-            enviando={null}
-            onEnviar={() => window.print()}
+            enviando={enviando}
+            onEnviar={enviarPeriodo}
             onImprimir={() => window.print()}
             onTudo={null}
             valorHora={null}
@@ -362,11 +398,9 @@ function ResumoCicloCard({
 function TabelaDoCiclo({
   dias,
   totalSegundos,
-  onFix,
 }: {
   dias: ReturnType<typeof resumoDoCiclo>["dias"];
   totalSegundos: number;
-  onFix: (s: Session) => void;
 }) {
   const comTrabalho = dias.filter((d) => d.sessoes.length > 0);
   return (
@@ -412,13 +446,6 @@ function TabelaDoCiclo({
                               conferir
                             </span>
                           )}
-                          <button
-                            onClick={() => onFix(s)}
-                            aria-label="Corrigir a saída deste dia"
-                            className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-lg align-middle text-muted-foreground hover:bg-secondary hover:text-foreground"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
                         </>
                       ) : (
                         <span className="font-bold text-destructive">em aberto</span>
