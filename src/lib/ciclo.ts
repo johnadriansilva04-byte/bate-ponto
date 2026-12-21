@@ -154,14 +154,23 @@ export type Contato = {
   nome: string;
   /** Numero no formato do WhatsApp: 55 + DDD + numero. */
   numero: string;
+  /** Artigo usado na ficha: "do Joao", "da Marise". */
+  artigo?: "do" | "da";
+  /** O numero e do proprio titular: a ficha escreve o nome dele, nao o apelido do botao. */
+  proprio?: boolean;
 };
 
 /**
- * Quem recebe o PDF do ciclo todo dia 21. Sao duas pessoas: o titular e a
- * colega que trabalha com ele e encaminha o documento.
+ * Quem recebe o PDF do ciclo todo dia 21: o proprio titular (o numero dele,
+ * que ele mesmo usa) e a Marise, que encaminha o documento.
  */
-export const CONTATO_PAI: Contato = { nome: "Pai", numero: "5548998315910" };
-export const CONTATO_MARISE: Contato = { nome: "Marise", numero: "5548999586946" };
+export const CONTATO_PAI: Contato = {
+  nome: "João",
+  numero: "5548998315910",
+  artigo: "do",
+  proprio: true,
+};
+export const CONTATO_MARISE: Contato = { nome: "Marise", numero: "5548999586946", artigo: "da" };
 
 export const CONTATOS: Contato[] = [CONTATO_PAI, CONTATO_MARISE];
 

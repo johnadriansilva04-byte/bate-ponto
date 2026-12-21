@@ -316,7 +316,8 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   let ly = y + 21;
   for (const c of CONTATOS) {
     doc.setTextColor(0, 0, 0);
-    doc.text(`WhatsApp de ${c.nome} — ${telefoneVisivel(c.numero)}`, M + 3, ly);
+    const quem = c.proprio ? primeiroNome(d.nome) || "titular" : c.nome;
+    doc.text(`WhatsApp ${c.artigo ?? "de"} ${quem} — ${telefoneVisivel(c.numero)}`, M + 3, ly);
     ly += 4.2;
   }
   doc.setTextColor(...CINZA);
@@ -396,3 +397,10 @@ export const segundosDoDia = (dia: DiaDoCiclo) =>
   dia.sessoes.reduce((acc, s) => acc + (sessionSeconds(s) ?? 0), 0);
 
 export type { Ciclo };
+
+/** "JOAO DE JESUS DO ROSARIO" -> "Joao". Nome curto para a linha do contato. */
+function primeiroNome(nome: string): string {
+  const primeiro = nome.trim().split(/\s+/)[0] ?? "";
+  if (!primeiro) return "";
+  return primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase();
+}
