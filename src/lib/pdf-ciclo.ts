@@ -211,7 +211,11 @@ export async function gerarPdfDoCiclo(d: DadosPdf): Promise<Blob> {
 export { arquivoDoCiclo, mensagemDoCiclo };
 
 /** Envia o PDF pelo WhatsApp do celular (menu de compartilhamento). */
-export async function compartilharPdf(blob: Blob, d: Pick<DadosPdf, "ciclo">): Promise<"enviado" | "baixado"> {
+export async function compartilharPdf(
+  blob: Blob,
+  d: Pick<DadosPdf, "ciclo">,
+  para?: string,
+): Promise<"enviado" | "baixado"> {
   const arquivo = new File([blob], arquivoDoCiclo(d.ciclo), { type: "application/pdf" });
   const nav = navigator as Navigator & {
     canShare?: (data: { files?: File[] }) => boolean;
@@ -221,7 +225,7 @@ export async function compartilharPdf(blob: Blob, d: Pick<DadosPdf, "ciclo">): P
     await nav.share({
       files: [arquivo],
       title: `Ficha de ponto ${d.ciclo.rotulo}`,
-      text: mensagemDoCiclo(d.ciclo),
+      text: para ? `${mensagemDoCiclo(d.ciclo)} Para: ${para}.` : mensagemDoCiclo(d.ciclo),
     });
     return "enviado";
   }

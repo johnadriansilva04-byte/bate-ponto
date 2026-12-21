@@ -149,10 +149,30 @@ export function intervaloDoCiclo(c: Ciclo): { fromIso: string; toIso: string } {
   };
 }
 
-/** Numero do pai no formato do WhatsApp (55 + DDD + numero). */
-export const WHATSAPP_DESTINO = "5548988315910";
+export type Contato = {
+  /** Como o contato aparece no botao. */
+  nome: string;
+  /** Numero no formato do WhatsApp: 55 + DDD + numero. */
+  numero: string;
+};
+
+/**
+ * Quem recebe o PDF do ciclo todo dia 21. Sao duas pessoas: o titular e a
+ * colega que trabalha com ele e encaminha o documento.
+ */
+export const CONTATOS: Contato[] = [
+  { nome: "Pai", numero: "5548998315910" },
+  { nome: "Colega", numero: "554899586946" },
+];
 
 /** Texto que acompanha o PDF no envio. */
 export function mensagemDoCiclo(c: Ciclo): string {
-  return `Ficha de ponto do ciclo ${c.rotulo} (21 do mês passado a 20 deste mês).`;
+  return `Segue o histórico do dia 21 do mês passado até o dia 20 deste mês (${c.rotulo}).`;
+}
+
+/** Numero quebrado em DDD e resto, para mostrar na tela. */
+export function telefoneVisivel(numero: string): string {
+  const ddd = numero.slice(2, 4);
+  const resto = numero.slice(4);
+  return resto.length === 9 ? `(${ddd}) ${resto.slice(0, 5)}-${resto.slice(5)}` : `(${ddd}) ${resto.slice(0, 4)}-${resto.slice(4)}`;
 }

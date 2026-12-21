@@ -18,7 +18,8 @@ import {
 } from "@/lib/hours";
 import { STATUS_ENTRADA_AUTO, observacaoSaidaAutomatica } from "@/lib/ponto-auto";
 import {
-  WHATSAPP_DESTINO, cicloAnterior, cicloEmFoco, cicloSeguinte, intervaloDoCiclo, podeEmitir, resumoDoCiclo,
+  CONTATOS, cicloAnterior, cicloEmFoco, cicloSeguinte, intervaloDoCiclo, podeEmitir, resumoDoCiclo,
+  telefoneVisivel, type Contato,
 } from "@/lib/ciclo";
 import { compartilharPdf, gerarPdfDoCiclo } from "@/lib/pdf-ciclo";
 
@@ -54,7 +55,8 @@ function History() {
   // do dia 21 em diante. "tudo" mostra a linha do tempo inteira, para a ficha.
   const [scope, setScope] = useState<"ciclo" | "tudo">("ciclo");
   const [fixing, setFixing] = useState<Session | null>(null);
-  const [enviando, setEnviando] = useState(false);
+  // null = nada; guarda o nome do contato enquanto o PDF e gerado.
+  const [enviando, setEnviando] = useState<string | null>(null);
 
   const q = useQuery({
     queryKey: ["ciclo", ciclo.inicio, ciclo.fim],
@@ -96,8 +98,8 @@ function History() {
     return `${fmtDate(first.started_at)} a ${fmtDate(last.started_at)}`;
   }, [scope, fichaSessions, ciclo]);
 
-  const enviar = async () => {
-    setEnviando(true);
+  const enviar = async (contato: Contato) => {
+    setEnviando(contato.nome);
     try {
       const blob = await gerarPdfDoCiclo({
         ciclo,
@@ -110,12 +112,12 @@ function History() {
         valorHora,
         emitidoEm: new Date(),
       });
-      const r = await compartilharPdf(blob, { ciclo });
+      const r = await compartilharPdf(blob, { ciclo }, contato.nome);
       toast.success(r === "enviado" ? "PDF pronto. Escolha o WhatsApp e o contato." : "PDF baixado no celular.");
     } catch {
       toast.error("Não deu para gerar o PDF agora. Tente de novo.");
     } finally {
-      setEnviando(false);
+      setEnviando(null);
     }
   };
 
@@ -221,9 +223,10 @@ function History() {
             VOLTAR PARA O CICLO
           </button>
           <AcoesDoCiclo
-            fechado={true}
+            fechado={false}
+            mostrarEnvio={false}
             rotulo={periodLabel}
-            enviando={false}
+            enviando={null}
             onEnviar={() => window.print()}
             onImprimir={() => window.print()}
             onTudo={null}
@@ -438,11 +441,13 @@ function AcoesDoCiclo({
   onTudo,
   valorHora,
   totalSegundos,
+  mostrarEnvio = true,
 }: {
+  mostrarEnvio?: boolean;
   fechado: boolean;
   rotulo: string;
-  enviando: boolean;
-  onEnviar: () => void;
+  enviando: string | null;
+  onEnviar: (contato: Contato) => void;
   onImprimir: () => void;
   onTudo: (() => void) | null;
   valorHora: number | null;
@@ -458,25 +463,31 @@ function AcoesDoCiclo({
         {valorHora !== null ? ` · ${formatBRL(earningsCents(totalSegundos, valorHora))}` : ""}
       </p>
 
-      <button
-        onClick={onEnviar}
-        disabled={!fechado || enviando}
-        className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-primary px-4 text-xl font-extrabold text-primary-foreground disabled:opacity-50"
-      >
-        <Share2 className="h-7 w-7" /> {enviando ? "GERANDO O PDF…" : "ENVIAR HISTÓRICO EM PDF"}
-      </button>
-      {!fechado && (
+      {/* Um botao por contato: o WhatsApp do celular manda um arquivo para um
+          contato por vez, entao cada envio e um toque. */}
+      {mostrarEnvio && CONTATOS.map((c) => (
+        <div key={c.numero} className="space-y-1">
+          <button
+            onClick={() => onEnviar(c)}
+            disabled={!fechado || enviando !== null}
+            className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-primary px-4 text-lg font-extrabold text-primary-foreground disabled:opacity-50"
+          >
+            <Share2 className="h-6 w-6" />
+            {enviando === c.nome ? "GERANDO O PDF…" : `ENVIAR PARA ${c.nome.toUpperCase()}`}
+          </button>
+          <p className="text-center text-sm text-muted-foreground">
+            WhatsApp {telefoneVisivel(c.numero)} ·{" "}
+            <a className="font-bold text-primary underline" href={`https://wa.me/${c.numero}`}>
+              abrir a conversa
+            </a>
+          </p>
+        </div>
+      ))}
+      {mostrarEnvio && !fechado && (
         <p className="text-center text-base font-bold text-muted-foreground">
           O envio abre no dia 21, quando o ciclo fecha.
         </p>
       )}
-      <p className="text-center text-sm text-muted-foreground">
-        O PDF vai para o WhatsApp do pai: {WHATSAPP_DESTINO.slice(2, 4)} {WHATSAPP_DESTINO.slice(4, 9)}-
-        {WHATSAPP_DESTINO.slice(9)}.{" "}
-        <a className="font-bold text-primary underline" href={`https://wa.me/${WHATSAPP_DESTINO}`}>
-          abrir a conversa
-        </a>
-      </p>
 
       <button
         onClick={onImprimir}

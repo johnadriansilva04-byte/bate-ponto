@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONTATOS,
   cicloAnterior,
   cicloEmFoco,
   cicloQueFechaEm,
   cicloSeguinte,
+  mensagemDoCiclo,
   podeEmitir,
   resumoDoCiclo,
+  telefoneVisivel,
 } from "./ciclo";
 import type { Session } from "./hours";
 
@@ -100,5 +103,23 @@ describe("resumoDoCiclo", () => {
     const dia21 = r.dias[0]!;
     expect(dia21.dow).toBe("Sáb");
     expect(r.dias[29]!.dow).toBe("Dom");
+  });
+});
+
+describe("contatos e mensagem", () => {
+  it("manda para o pai e para a colega", () => {
+    expect(CONTATOS.map((c) => c.numero)).toEqual(["5548998315910", "554899586946"]);
+    expect(CONTATOS.every((c) => c.numero.startsWith("55"))).toBe(true);
+  });
+
+  it("a mensagem diz o período do ciclo", () => {
+    expect(mensagemDoCiclo(cicloQueFechaEm(2026, 12))).toBe(
+      "Segue o histórico do dia 21 do mês passado até o dia 20 deste mês (21/11 a 20/12).",
+    );
+  });
+
+  it("mostra o telefone quebrado em DDD", () => {
+    expect(telefoneVisivel("5548998315910")).toBe("(48) 99831-5910");
+    expect(telefoneVisivel("554899586946")).toBe("(48) 9958-6946");
   });
 });
