@@ -182,5 +182,11 @@ export function monthRangeUtc(year: number, month: number) {
 
 const timeFmt = new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
 const dateFmt = new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" });
+/** "YYYY-MM-DDTHH:mm" no fuso local, para preencher um input datetime-local. */
+export function isoToLocalInput(iso: string): string {
+  const p = tzParts(new Date(iso));
+  return `${keyOf(p.y, p.m, p.d)}T${pad(p.hh)}:${pad(p.mm)}`;
+}
+
 export const fmtTime = (iso: string) => timeFmt.format(new Date(iso));
 export const fmtDate = (iso: string) => dateFmt.format(new Date(iso));

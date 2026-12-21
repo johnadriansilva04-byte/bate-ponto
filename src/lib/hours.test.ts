@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildMonth, earningsCents, formatBRL, formatDuration, runningSeconds, sessionSeconds, todaySeconds } from "./hours";
+import {
+  buildMonth, earningsCents, formatBRL, formatDuration, isoToLocalInput, runningSeconds, sessionSeconds, todaySeconds,
+} from "./hours";
 
 // São Paulo is UTC-3: 08:00 local = 11:00Z
 const s = (id: string, a: string, b: string | null) => ({ id, started_at: a, ended_at: b });
@@ -76,5 +78,16 @@ describe("hours", () => {
     expect(earningsCents(30 * 60, 20)).toBe(1000);
     // 1 min at R$60/h is exactly R$1,00.
     expect(earningsCents(60, 60)).toBe(100);
+  });
+});
+
+describe("isoToLocalInput", () => {
+  it("devolve o horario de Sao Paulo pronto para o input", () => {
+    // 2026-11-11T21:49Z = 18:49 em Sao Paulo
+    expect(isoToLocalInput("2026-11-11T21:49:00.000Z")).toBe("2026-11-11T18:49");
+  });
+
+  it("vira o dia quando o horario UTC ja e do dia seguinte", () => {
+    expect(isoToLocalInput("2026-12-12T02:30:00.000Z")).toBe("2026-12-11T23:30");
   });
 });

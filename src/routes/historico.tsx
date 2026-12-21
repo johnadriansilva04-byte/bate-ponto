@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, CalendarX, ChevronLeft, ChevronRight, WifiOff, RefreshCw, Printer, ShieldCheck, Share2,
+  AlertTriangle, CalendarX, ChevronLeft, ChevronRight, WifiOff, RefreshCw, Pencil, Printer, ShieldCheck, Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -14,7 +14,8 @@ import {
   saveRate,
 } from "@/lib/sessions-api";
 import {
-  dayKey, earningsCents, fmtDate, fmtTime, formatBRL, formatDuration, sessionSeconds, type Session,
+  dayKey, earningsCents, fmtDate, fmtTime, formatBRL, formatDuration, isoToLocalInput, sessionSeconds,
+  type Session,
 } from "@/lib/hours";
 import { STATUS_ENTRADA_AUTO, observacaoSaidaAutomatica } from "@/lib/ponto-auto";
 import {
@@ -207,7 +208,7 @@ function History() {
               </p>
             </section>
           ) : (
-            <TabelaDoCiclo dias={resumo.dias} totalSegundos={resumo.totalSegundos} />
+            <TabelaDoCiclo dias={resumo.dias} totalSegundos={resumo.totalSegundos} onFix={setFixing} />
           )}
 
           <ProvaIntegridade />
@@ -360,9 +361,11 @@ function ResumoCicloCard({
 function TabelaDoCiclo({
   dias,
   totalSegundos,
+  onFix,
 }: {
   dias: ReturnType<typeof resumoDoCiclo>["dias"];
   totalSegundos: number;
+  onFix: (s: Session) => void;
 }) {
   const comTrabalho = dias.filter((d) => d.sessoes.length > 0);
   return (
@@ -398,7 +401,20 @@ function TabelaDoCiclo({
                       )}
                     </td>
                     <td className="px-2 py-2.5">
-                      {s.ended_at ? fmtTime(s.ended_at) : <span className="font-bold text-destructive">em aberto</span>}
+                      {s.ended_at ? (
+                        <>
+                          {fmtTime(s.ended_at)}
+                          <button
+                            onClick={() => onFix(s)}
+                            aria-label="Corrigir a saída deste dia"
+                            className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-lg align-middle text-muted-foreground hover:bg-secondary hover:text-foreground"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      ) : (
+                        <span className="font-bold text-destructive">em aberto</span>
+                      )}
                       {observacaoSaidaAutomatica(s.end_geo_status) && (
                         <div className="text-xs text-muted-foreground">fechada automaticamente</div>
                       )}
@@ -588,6 +604,13 @@ function FixDialog({ session, onClose }: { session: Session | null; onClose: () 
   const qc = useQueryClient();
   const [value, setValue] = useState("");
   const [reason, setReason] = useState("");
+  const fechada = !!session?.ended_at;
+
+  // Sessão já fechada abre com a saída atual preenchida: corrigir, não digitar do zero.
+  useEffect(() => {
+    setValue(session?.ended_at ? isoToLocalInput(session.ended_at) : "");
+    setReason("");
+  }, [session]);
   const fix = useMutation({
     mutationFn: async () => {
       const iso = localInputToIso(value);
@@ -609,14 +632,23 @@ function FixDialog({ session, onClose }: { session: Session | null; onClose: () 
   return (
     <Dialog open={!!session} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
-        <DialogHeader><DialogTitle className="text-2xl">Informar horário de saída</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle className="text-2xl">
+            {fechada ? "Corrigir horário de saída" : "Informar horário de saída"}
+          </DialogTitle>
+        </DialogHeader>
         {session && <p className="text-lg">Entrada: {fmtDate(session.started_at)} às {fmtTime(session.started_at)}</p>}
+        {fechada && session?.ended_at && (
+          <p className="text-base text-muted-foreground">
+            Registrado agora: saída em {fmtDate(session.ended_at)} às {fmtTime(session.ended_at)}.
+          </p>
+        )}
         <p className="text-base text-muted-foreground">Escolha abaixo o horário em que você parou de trabalhar.</p>
         <input type="datetime-local" className="w-full rounded-2xl border-2 border-input px-4 py-4 text-xl" value={value} onChange={(e) => setValue(e.target.value)} />
         <label className="block">
           <span className="mb-1 block text-base font-bold">Por que está corrigindo?</span>
           <span className="mb-2 block text-sm text-muted-foreground">
-            Fica registrado no histórico de auditoria junto com o lacre anterior.
+            Fica registrado na auditoria com o lacre anterior, e o lacre do dia é recalculado.
           </span>
           <input
             placeholder="Ex.: esqueci de finalizar e parei às 17h"
@@ -630,7 +662,7 @@ function FixDialog({ session, onClose }: { session: Session | null; onClose: () 
           onClick={() => fix.mutate()}
           className="btn-giant btn-start !min-h-16 !text-xl"
         >
-          SALVAR SAÍDA
+          {fechada ? "SALVAR CORREÇÃO" : "SALVAR SAÍDA"}
         </button>
       </DialogContent>
     </Dialog>
