@@ -89,7 +89,7 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   const cw = (R - M - vao * 2) / 3;
   const cartoes: Array<[string, string]> = [
     ["DIAS TRABALHADOS", String(d.diasTrabalhados)],
-    ["TOTAL NO CICLO", formatDuration(d.totalSegundos)],
+    [d.rotuloTotal ? "TOTAL NO PERÍODO" : "TOTAL NO CICLO", formatDuration(d.totalSegundos)],
     [
       d.valorHora !== null ? "A RECEBER" : "VALOR DA HORA",
       d.valorHora !== null ? brl((d.totalSegundos / 3600) * d.valorHora) : "não informado",
