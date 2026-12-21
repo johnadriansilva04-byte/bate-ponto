@@ -58,6 +58,51 @@ async function healthResponse(): Promise<Response> {
   });
 }
 
+// Ponto automatico pelo GPS. Quem chama e o servico de localizacao do celular
+// (MacroDroid/Automate no Android, Atalhos no iPhone ou um app proprio), porque
+// o navegador nao acompanha o GPS com o aplicativo fechado. O token fica na
+// variavel PONTO_TOKEN do Vercel; sem ela o endereco nao faz nada.
+//
+//   POST /api/ponto?acao=chegada&token=...&lat=-27.59&lng=-48.54
+//   POST /api/ponto?acao=saida&token=...
+async function pontoResponse(request: Request, url: URL): Promise<Response> {
+  const json = (corpo: unknown, status: number) =>
+    new Response(JSON.stringify(corpo), {
+      status,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    });
+
+  const esperado = process.env["PONTO_TOKEN"];
+  if (!esperado) return json({ ok: false, motivo: "PONTO_TOKEN não configurado" }, 503);
+
+  const recebido = request.headers.get("x-ponto-token") ?? url.searchParams.get("token") ?? "";
+  if (recebido !== esperado) return json({ ok: false, motivo: "token inválido" }, 401);
+
+  const acao = url.searchParams.get("acao");
+  if (acao !== "chegada" && acao !== "saida") {
+    return json({ ok: false, motivo: "acao deve ser chegada ou saida" }, 400);
+  }
+
+  const numero = (v: string | null) => {
+    if (v === null || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) && Math.abs(n) <= 180 ? n : null;
+  };
+  const lat = numero(url.searchParams.get("lat"));
+  const lng = numero(url.searchParams.get("lng"));
+
+  try {
+    const { pontoAutomatico } = await import("@/lib/sessions.server");
+    const r = await pontoAutomatico(acao, { lat, lng });
+    console.log(`[meu-ponto] ponto automático (${acao}): ${r.feito} — ${r.motivo}`);
+    return json({ ok: true, acao, ...r }, 200);
+  } catch (erro) {
+    const motivo = erro instanceof Error ? erro.message : String(erro);
+    console.error("[meu-ponto] ponto automático falhou:", motivo);
+    return json({ ok: false, motivo }, 500);
+  }
+}
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
@@ -103,6 +148,7 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const url = new URL(request.url);
     if (url.pathname === "/api/health") return healthResponse();
+    if (url.pathname === "/api/ponto") return pontoResponse(request, url);
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

@@ -6,6 +6,12 @@ import type { TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 import type { PinResult } from "./pin";
 import type { Session } from "./hours";
 import { deveFechar, limiteDaSessao, STATUS_AUTO } from "./fechamento";
+import {
+  STATUS_ENTRADA_AUTO,
+  STATUS_SAIDA_AUTO,
+  decidirPontoAutomatico,
+  type AcaoPonto,
+} from "./ponto-auto";
 
 // Uma unica string literal: o Supabase infere os tipos a partir dela, e uma
 // concatenacao com "+" viraria "string" e derrubaria a checagem de tipos.
@@ -44,6 +50,70 @@ export async function closeForgottenSessions(agora = new Date()): Promise<number
     .is("ended_at", null);
   if (error) throw new Error(error.message);
   return 1;
+}
+
+/** Fim da sessao mais recente, para a carencia contra oscilacao do GPS. */
+async function ultimoFim(): Promise<string | null> {
+  const { data, error } = await supabaseAdmin
+    .from("work_sessions")
+    .select("ended_at")
+    .not("ended_at", "is", null)
+    .order("ended_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.ended_at ?? null;
+}
+
+export type PontoAutomaticoResultado = {
+  feito: "iniciar" | "finalizar" | "nada";
+  motivo: string;
+  id?: string;
+};
+
+/**
+ * Ponto disparado pelo celular (chegada/saida do local), sem toque e sem senha.
+ *
+ * Quem chama e o servico de localizacao do proprio aparelho, por
+ * `POST /api/ponto`, com o token `PONTO_TOKEN`. As regras de quando abrir e
+ * fechar estao em `decidirPontoAutomatico` (puro, testado). O horario gravado e
+ * o do aviso, e a marca `entrada_automatica`/`saida_automatica` deixa a ficha
+ * dizer que aquele horario nao veio de um toque.
+ */
+export async function pontoAutomatico(
+  acao: AcaoPonto,
+  geo: { lat: number | null; lng: number | null } = { lat: null, lng: null },
+): Promise<PontoAutomaticoResultado> {
+  // Sessao vencida fecha antes, para nao bloquear a entrada pelo indice unico.
+  await closeForgottenSessions();
+
+  const aberta = await openSessionRaw();
+  const decisao = decidirPontoAutomatico(
+    acao,
+    aberta ? { startedAt: aberta.started_at } : null,
+    await ultimoFim(),
+    new Date().toISOString(),
+  );
+
+  if (decisao.fazer === "iniciar") {
+    const r = await insertStart({ lat: geo.lat, lng: geo.lng, geoStatus: STATUS_ENTRADA_AUTO });
+    if (r.alreadyOpen || !r.session) return { feito: "nada", motivo: "já existe sessão aberta" };
+    return { feito: "iniciar", motivo: decisao.motivo, id: r.session.id };
+  }
+
+  if (decisao.fazer === "finalizar" && aberta) {
+    const ok = await updateEnd({
+      id: aberta.id,
+      lat: geo.lat,
+      lng: geo.lng,
+      geoStatus: STATUS_SAIDA_AUTO,
+    });
+    return ok
+      ? { feito: "finalizar", motivo: decisao.motivo, id: aberta.id }
+      : { feito: "nada", motivo: "não foi possível fechar a sessão" };
+  }
+
+  return { feito: "nada", motivo: decisao.motivo };
 }
 
 /** Todas as sessoes, da mais antiga para a mais nova. Usado na ficha completa. */

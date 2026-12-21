@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { fmtDate, fmtTime, formatBRL, formatDuration, sessionSeconds, type Session } from "@/lib/hours";
 import { formatCoords, geoLabel } from "@/lib/geo";
-import { STATUS_AUTO } from "@/lib/fechamento";
+import { observacaoEntradaAutomatica, observacaoSaidaAutomatica } from "@/lib/ponto-auto";
 import { TITULAR } from "@/lib/titular";
 import { BUILD } from "@/lib/version";
 import { MARCO_ATUAL } from "@/lib/integridade";
@@ -24,16 +24,21 @@ type Props = {
 const linha = (s: Session) => {
   // Saida automatica nao e leitura de GPS: sai da observacao de localizacao e
   // ganha a sua propria, para a ficha nao dizer "local" onde houve fechamento.
-  const auto = s.end_geo_status === STATUS_AUTO;
-  const fim = auto ? null : s.end_geo_status;
+  // Saida automatica nao e leitura de GPS: sai da observacao de localizacao e
+  // ganha a sua propria, para a ficha nao dizer "local" onde houve fechamento.
+  const obsSaida = observacaoSaidaAutomatica(s.end_geo_status);
+  const obsEntrada = observacaoEntradaAutomatica(s.start_geo_status);
+  const fim = obsSaida ? null : s.end_geo_status;
+  const inicio = obsEntrada ? null : s.start_geo_status;
   return {
     data: fmtDate(s.started_at),
     entrada: fmtTime(s.started_at),
     saida: s.ended_at ? fmtTime(s.ended_at) : "em aberto",
     duracao: s.ended_at ? formatDuration(sessionSeconds(s) ?? 0) : "—",
     gps: `${formatCoords(s.start_latitude, s.start_longitude)} → ${formatCoords(s.end_latitude, s.end_longitude)}`,
-    geo: s.start_geo_status === "ok" && fim === "ok" ? "" : geoLabel(fim ?? s.start_geo_status),
-    auto,
+    geo: inicio === "ok" && fim === "ok" ? "" : geoLabel(fim ?? inicio),
+    obsSaida,
+    obsEntrada,
     hash: s.session_hash ?? "—",
     local: s.workplace_label ?? null,
   };
@@ -121,12 +126,17 @@ export function FichaPonto({ sessions, periodo, valorHora, totalSeconds, diasTra
                     </td>
                   </tr>
                 )}
-                {l.auto && (
+                {l.obsEntrada && (
                   <tr>
                     <td colSpan={6} className="ficha-obs">
-                      Observação de fechamento: a saída foi fechada automaticamente pelo aplicativo às 06:00 do dia
-                      seguinte ao início, porque o titular não tocou em FINALIZAR. O horário fechado entra no lacre;
-                      esta observação, não.
+                      Observação de entrada: {l.obsEntrada}. O horário entra no lacre; esta observação, não.
+                    </td>
+                  </tr>
+                )}
+                {l.obsSaida && (
+                  <tr>
+                    <td colSpan={6} className="ficha-obs">
+                      Observação de fechamento: {l.obsSaida}. O horário entra no lacre; esta observação, não.
                     </td>
                   </tr>
                 )}
