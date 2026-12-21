@@ -311,12 +311,12 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
 
   // Local de trabalho e para quem este documento vai: quem recebe o PDF
   // precisa saber onde a jornada aconteceu e para quem pode confirmar.
-  if (y + 34 > 268) novaPagina();
+  if (y + 38 > 268) novaPagina();
   y += 4;
   doc.setFillColor(250, 250, 250);
   doc.setDrawColor(...LINHA);
   doc.setLineWidth(0.2);
-  doc.roundedRect(M, y, R - M, 30, 2, 2, "FD");
+  doc.roundedRect(M, y, R - M, 34, 2, 2, "FD");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(0, 0, 0);
@@ -337,7 +337,7 @@ export async function gerarBytesDoCiclo(d: DadosPdf): Promise<Uint8Array> {
   }
   doc.setTextColor(...CINZA);
   doc.setFontSize(7);
-  doc.text("Os dois envios saem do WhatsApp do titular.", M + 3, y + 27.4);
+  doc.text("Os dois envios saem do WhatsApp do titular.", M + 3, y + 30.4);
 
   // Assinaturas no pé da última página.
   if (y > 250) novaPagina();
