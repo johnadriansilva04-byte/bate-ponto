@@ -161,9 +161,7 @@ export type Contato = {
  * colega que trabalha com ele e encaminha o documento.
  */
 export const CONTATO_PAI: Contato = { nome: "Pai", numero: "5548998315910" };
-/** Numero informado tem 10 digitos: falta o nono. Enquanto faltar, o envio a
- *  ela fica bloqueado na tela (telefoneValido) em vez de ir para o numero errado. */
-export const CONTATO_MARISE: Contato = { nome: "Marise", numero: "554899586946" };
+export const CONTATO_MARISE: Contato = { nome: "Marise", numero: "5548999586946" };
 
 export const CONTATOS: Contato[] = [CONTATO_PAI, CONTATO_MARISE];
 

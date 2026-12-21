@@ -3,7 +3,7 @@
 // registros e a ficha de ponto.
 export const BUILD = {
   /** DD/MM/AAAA HH:mm no fuso de Sao Paulo. */
-  modificadoEm: "21/12/2026 14:45",
+  modificadoEm: "21/12/2026 15:50",
   versao: "1.2.0",
   /**
    * O que mudou nesta versao, em uma frase. Fica tambem gravado no banco

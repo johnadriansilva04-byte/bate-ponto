@@ -302,7 +302,7 @@ function Punch() {
         >
           {cumprimento(nome, tzParts(now).hh)}
         </p>
-        <p className="mt-1 text-lg capitalize text-muted-foreground">{dateFmt.format(now)}</p>
+        <p className="mt-1 text-lg text-muted-foreground first-letter:uppercase">{dateFmt.format(now)}</p>
       </div>
 
       {/* Do dia 21 em diante o ciclo fechou: o atalho de envio aparece no canto. */}

@@ -62,7 +62,7 @@ export function BotaoEnviarCiclo({ contato }: { contato: Contato }) {
   };
 
   return (
-    <div className="no-print fixed bottom-24 right-4 z-30 flex flex-col items-end gap-1">
+    <div className="no-print fixed bottom-24 right-4 z-30 flex flex-col-reverse items-end gap-1.5">
       <button
         onClick={enviar}
         disabled={enviando || !completo}

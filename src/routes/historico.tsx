@@ -384,7 +384,7 @@ function TabelaDoCiclo({
                 {d.sessoes.map((s, i) => (
                   <tr key={s.id} className={i === linhas - 1 ? "border-b border-border" : ""}>
                     {i === 0 && (
-                      <td rowSpan={linhas} className="bg-accent/60 px-3 py-3 align-top">
+                      <td rowSpan={linhas} className="bg-accent/40 px-3 py-3 align-top">
                         <div className="font-bold">{d.dow}</div>
                         <div className="text-muted-foreground">
                           {String(d.dia).padStart(2, "0")}/{String(d.mes).padStart(2, "0")}
@@ -405,7 +405,7 @@ function TabelaDoCiclo({
                     </td>
                     {i === 0 && (
                       <td rowSpan={linhas} className="px-3 py-2.5 text-right align-top">
-                        <span className="inline-block rounded-lg bg-accent px-2 py-1 font-bold text-accent-foreground">
+                        <span className="inline-block rounded-lg bg-amber-400/20 px-2 py-1 font-bold text-amber-300">
                           {formatDuration(d.segundos)}
                         </span>
                       </td>
@@ -417,7 +417,7 @@ function TabelaDoCiclo({
           })}
         </tbody>
         <tfoot>
-          <tr className="bg-primary text-primary-foreground">
+          <tr className="bg-blue-600 text-white">
             <td colSpan={3} className="px-3 py-3 text-sm font-bold uppercase tracking-wide">
               Total do ciclo
             </td>

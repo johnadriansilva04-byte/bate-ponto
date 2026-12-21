@@ -111,7 +111,7 @@ describe("resumoDoCiclo", () => {
 
 describe("contatos e mensagem", () => {
   it("manda para o pai e para a colega", () => {
-    expect(CONTATOS.map((c) => c.numero)).toEqual(["5548998315910", "554899586946"]);
+    expect(CONTATOS.map((c) => c.numero)).toEqual(["5548998315910", "5548999586946"]);
     expect(CONTATOS.every((c) => c.numero.startsWith("55"))).toBe(true);
   });
 
@@ -135,10 +135,9 @@ describe("telefone", () => {
     expect(telefoneValido("")).toBe(false);
   });
 
-  // Canario: o numero da Marise veio com 10 digitos. Quando o certo chegar,
-  // troque o esperado para true — o envio a ela esta bloqueado na tela.
-  it("estado dos contatos cadastrados", () => {
+  it("os dois contatos tem celular completo", () => {
     expect(telefoneValido(CONTATO_PAI.numero)).toBe(true);
-    expect(telefoneValido(CONTATO_MARISE.numero)).toBe(false);
+    expect(telefoneValido(CONTATO_MARISE.numero)).toBe(true);
+    expect(telefoneVisivel(CONTATO_MARISE.numero)).toBe("(48) 99958-6946");
   });
 });
