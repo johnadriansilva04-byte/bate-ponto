@@ -262,7 +262,7 @@ function History() {
             VOLTAR PARA O CICLO
           </button>
           <AcoesDoCiclo
-            fechado={false}
+            fechado
             rotulo={periodLabel}
             enviando={enviando}
             onEnviar={enviarPeriodo}
